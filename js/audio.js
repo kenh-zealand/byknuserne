@@ -222,6 +222,10 @@ export function createAudio() {
       tone({ type: 'triangle', f0: noteFreq('C3'), f1: noteFreq('C2'), dur: 1.2, vol: 0.35, at: 1.4 });
       tone({ type: 'pulse', f0: noteFreq('C4'), dur: 1.0, vol: 0.15, at: 1.4, vib: 6, vibRate: 5 });
     },
+    splat() { // vådt klask (reserve, hvis lydfilen mangler)
+      noise({ dur: 0.16, vol: 0.5, filter: 'lowpass', f0: 1800, f1: 200, q: 4 });
+      tone({ type: 'sine', f0: 160, f1: 50, dur: 0.12, vol: 0.35 });
+    },
     select() {
       tone({ type: 'pulse', f0: 660, dur: 0.04, vol: 0.18 });
       tone({ type: 'pulse', f0: 990, dur: 0.06, vol: 0.18, at: 0.045 });
@@ -238,7 +242,7 @@ export function createAudio() {
     punch: ['punch', 'punch2'], smash: ['smash'], crumble: ['crumble'], collapse: ['collapse'],
     eat: ['eat'], yuck: ['yuck'], hurt: ['hurt'], shoot: ['shoot'], explode: ['explode'],
     jump: ['jump'], land: ['land'], join: ['join'], shrink: ['shrink'], levelup: ['levelup'],
-    gameover: ['gameover'], select: ['select'], star: ['star'],
+    gameover: ['gameover'], select: ['select'], star: ['star'], splat: ['splat', 'splat2', 'splat3'],
   };
   const SAMPLE_VOL = { shoot: 0.45, land: 0.6, crumble: 0.7, punch: 0.8 };
   const samples = {}; // navn -> AudioBuffer[]

@@ -9,6 +9,11 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.3.2 – 2026-12-03
+
+### Tilføjet
+- **Splat-lyd**, når et monster tramper på en person (tre varianter, CC0 fra OpenGameArt – se CREDITS.md).
+
 ## 1.3.1 – 2026-12-03
 
 ### Ændret

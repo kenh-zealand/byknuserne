@@ -341,6 +341,57 @@
       "source_url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
       "title": "yuck (The Essential Retro Video Game Sound Effects Collection)",
       "warnings": []
+    },
+    {
+      "added_at": "2026-12-03T18:08:41.213996+00:00",
+      "attribution_required": false,
+      "attribution_text": null,
+      "author": "EZduzziteh",
+      "checksum_sha256": "b45a836fb2eaa2b7889bc925ab5f725a6ab445683a552923a08633df8f1b4fd9",
+      "files": [
+        "assets/sfx/splat.ogg"
+      ],
+      "id": "OpenGameArt:Squish Sounds Effects – squish 01:https://opengameart.org/content/squish-sounds-effects",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/squish-sounds-effects",
+      "title": "Squish Sounds Effects – squish 01 (klippet, normaliseret, mono OGG)"
+    },
+    {
+      "added_at": "2026-12-03T18:08:41.214090+00:00",
+      "attribution_required": false,
+      "attribution_text": null,
+      "author": "EZduzziteh",
+      "checksum_sha256": "530783c27d1b6a6f2d7e0d03108364231da6801f8ca38134127b7ddff79efc13",
+      "files": [
+        "assets/sfx/splat2.ogg"
+      ],
+      "id": "OpenGameArt:Squish Sounds Effects – squish 02:https://opengameart.org/content/squish-sounds-effects",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/squish-sounds-effects",
+      "title": "Squish Sounds Effects – squish 02 (klippet, normaliseret, mono OGG)"
+    },
+    {
+      "added_at": "2026-12-03T18:08:41.214153+00:00",
+      "attribution_required": false,
+      "attribution_text": null,
+      "author": "EZduzziteh",
+      "checksum_sha256": "388b80c9e67a58a89f34be18a79e38355a5fb5f2960a9f4c3c7671e1d0897736",
+      "files": [
+        "assets/sfx/splat3.ogg"
+      ],
+      "id": "OpenGameArt:Squish Sounds Effects – squish 04:https://opengameart.org/content/squish-sounds-effects",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/squish-sounds-effects",
+      "title": "Squish Sounds Effects – squish 04 (klippet, normaliseret, mono OGG)"
     }
   ],
   "version": 1
