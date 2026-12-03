@@ -6,7 +6,7 @@ import { drawText } from './sprites.js';
 // Konstanter
 // ---------------------------------------------------------------------------
 const W = 384, H = 216, GROUND = 196, T = 16;
-const GRAV = 0.22, MAX_FALL = 6, JUMP_V = -4.3, WALK = 1.15, CLIMB = 0.85;
+const GRAV = 0.22, MAX_FALL = 6, JUMP_V = -5.0, WALK = 1.15, CLIMB = 0.85;
 const HB_HALF = 7, HB_H = 26;                 // monster-hitbox (bund-midte)
 const PUNCH_LEN = 16, PUNCH_HIT_AT = 12;      // slaget rammer, når timeren passerer 12
 const COLLAPSE_AT = 0.55;                     // andel huller før bygningen vælter
@@ -435,9 +435,11 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
         else m.y = b.top;
       } else m.y = GROUND;
       if (m.state === 'ground' && !busy) {
-        if (inp.up) tryClimb(m);
+        let climbed = false;
+        if (inp.up) climbed = tryClimb(m);
         else if (inp.down && m.onRoof) tryClimbDown(m);
-        if (m.state === 'ground' && inp.jumpPressed) {
+        // Hop: hop-tasten, eller op-tasten når man ikke står ved en bygningsside
+        if (m.state === 'ground' && (inp.jumpPressed || (inp.upPressed && !climbed))) {
           m.vy = JUMP_V; m.state = 'air'; m.onRoof = null; ev('jump');
         }
       }
