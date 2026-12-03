@@ -13,6 +13,7 @@ import { loadSprites, drawText, textWidth } from './sprites.js';
 import { createWorld } from './world.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
+import { VERSION } from './version.js';
 import {
   checkServer, openConnection, createRecorder, packFrame, createPlayer,
   encodeInput, decodeInput, mergeInputs, HELD_MASK,
@@ -834,6 +835,7 @@ function drawTaunts() {
 
 function drawTitle() {
   drawBackdrop();
+  text('V' + VERSION, W - 3, 3, { color: '#778', align: 'right' });
   // logo: bogstaver falder ned ét ad gangen og bølger derefter
   const word = 'BYKNUSERNE';
   const sc = 4;

@@ -105,3 +105,21 @@ OpenGameArt. Originalerne ligger i det fælles bibliotek `~/game-assets`. Se `CR
 - Kan en lydfil ikke indlæses, bruger spillet automatisk sine egne syntetiske lyde.
 - `?synth=1` i adressen tvinger de syntetiske lyde, så du kan sammenligne.
 - Vil du bytte en lyd ud, så læg en ny `.ogg` med samme navn i `assets/sfx/`.
+
+## Versioner
+
+Spillets versionsnummer står i `js/version.js` og vises øverst til højre på titelskærmen.
+Hvad der er ændret i hver version, står i **CHANGELOG.md**. Hver version har et git-tag (`v1.0.0` osv.),
+så du altid kan se eller vende tilbage til en bestemt version med `git checkout v1.0.0`.
+
+### Ny version
+
+1. Vælg det nye nummer (`MAJOR.MINOR.PATCH`): nye funktioner hæver MINOR (1.0.0 → 1.1.0), fejlrettelser hæver PATCH (1.1.0 → 1.1.1).
+2. Ret `VERSION` i `js/version.js`.
+3. Skriv en ny sektion øverst i `CHANGELOG.md` med dato og ændringerne under *Tilføjet*, *Ændret* og *Rettet*.
+4. Commit og tag:
+   ```
+   git add -A && git commit -m "Version 1.1.0"
+   git tag -a v1.1.0 -m "Version 1.1.0"
+   ```
+5. Læg den online: `npx wrangler deploy`. Opdatér gerne versionsloggen på keha.dk/byknuserne.

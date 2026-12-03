@@ -1,0 +1,64 @@
+# Versionslog – Byknuserne
+
+Alle væsentlige ændringer i spillet skrives her. Nyeste version øverst.
+
+Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MAJOR.MINOR.PATCH`:
+- **MAJOR** – store ændringer, der ændrer spillet grundlæggende, eller som gør gamle og nye versioner ude af stand til at spille online sammen.
+- **MINOR** – nye funktioner (nye monstre, baner, taster, skærme).
+- **PATCH** – fejlrettelser og små justeringer.
+
+Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
+
+## 1.0.0 – 2026-12-03
+
+Første offentlige version på [keha.dk/byknuserne](https://keha.dk/byknuserne/).
+
+### Tilføjet
+- **Hån**: G / P / Numpad 2 (gamepad: Y) får monsteret til at råbe en af 50 tilfældige hån. Hånen vises i en ramme under pointtavlen, delt i tre felter med afsenderens portræt. Nogle hån nævner det nærmeste monster ved navn.
+- **Versionsnummer** på titelskærmen og denne versionslog.
+
+## 0.6.0 – 2026-12-03
+
+### Tilføjet
+- **Pausemenu** med *Fortsæt* og *Afslut til menuen*. En online-gæst forlader kun selv spillet; værten lukker rummet for alle.
+- **Rumkoden** vises nederst til højre under hele online-spillet.
+
+### Ændret
+- Tastaturets hop-taster er fjernet: man hopper med **to hurtige tryk op** eller **op + til siden**. To tryk op under klatring hopper væk fra muren.
+- Tiden mellem to tryk, der tæller som dobbelttryk, er øget fra ca. 0,23 til 0,33 sekunder.
+- På monstervalget fortryder man med **Ned** (før: hop).
+
+## 0.5.0 – 2026-12-03
+
+### Tilføjet
+- Spillet ligger online på **keha.dk/byknuserne** (Cloudflare Worker + Durable Object til online-rummene), så man kan spille over internettet uden egen server.
+
+### Ændret
+- Spillet fylder rammen ud, når der ikke er plads til 2× skalering (fx indlejret på keha.dk).
+- Lobbyen viser *KEHA.DK/BYKNUSERNE* som adressen, venner skal bruge.
+
+## 0.4.0 – 2026-12-03
+
+### Tilføjet
+- **Spil over nettet**: *Opret online spil* giver en rumkode på 4 bogstaver, og op til to gæster kan *Deltage* med koden. Værtens browser kører spillet; gæsterne sender deres taster og får billede og lyd tilbage.
+- `server.js` – lille Node-server uden afhængigheder til lokalt netværk.
+
+## 0.3.0 – 2026-12-03
+
+### Tilføjet
+- Grafik for **slag op og ned** til alle tre monstre, også mens de klatrer.
+
+## 0.2.0 – 2026-12-03
+
+### Ændret
+- Højere hop (ca. 57 px i stedet for 40 px).
+- Op-tasten hopper, når man ikke står ved en bygning; **op + til siden** giver et skråt hop, og **to hurtige tryk op** hopper altid.
+
+## 0.1.0 – 2026-12-03
+
+Første spilbare version.
+
+### Tilføjet
+- Tre originale monstre (GRUS, SLIMO, VOLT) for 1–3 spillere på samme tastatur eller med gamepads.
+- Byer med bygninger, der kan smadres og vælte, fjender (soldater, kampvogne, helikoptere), mad, bomber og point.
+- Pixelart lavet i kode, chiptune-musik, retro-lydeffekter og pixelskyer (CC0, se CREDITS.md).
