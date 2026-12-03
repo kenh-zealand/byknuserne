@@ -9,6 +9,14 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.8.0 – 2026-12-03
+
+### Tilføjet
+- **Dynamitsoldater**: ca. hver tredje soldat på gaden har dynamit i stedet for gevær. Dynamitten kastes i en høj bue med gnistrende lunte og springer ved jorden eller ved et monster (BOM!, 7 skade). De kaster sjældnere, end andre soldater skyder.
+
+### Ændret
+- **Politiet skyder halvt så tit** – både betjente på gaden og i politistationens vinduer.
+
 ## 1.7.0 – 2026-12-03
 
 ### Tilføjet

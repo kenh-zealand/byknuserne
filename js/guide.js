@@ -17,12 +17,14 @@ export const GUIDE_PAGES = [
     ],
   },
   {
-    title: 'POLITI',
+    title: 'POLITI OG DYNAMIT',
     rows: [
       { sprite: 'police_car', name: 'POLITIBIL', color: '#8fb8ff', pts: '+200',
         lines: ['KOMMER MED SIRENE OG SÆTTER TO BETJENTE', 'AF. TÅLER 2 SLAG.'] },
       { sprite: 'police_shoot', name: 'BETJENT', color: '#8fb8ff', pts: '+100',
-        lines: ['SKYDER MED PISTOL - SJÆLDNERE OG SVAGERE', 'END SOLDATER. ÉT SLAG (+3 ENERGI).'] },
+        lines: ['SKYDER MED PISTOL - KUN HALVT SÅ TIT SOM', 'SOLDATER, OG SVAGERE. ÉT SLAG (+3 ENERGI).'] },
+      { sprite: 'soldier_throw', name: 'DYNAMITSOLDAT', color: '#ffb36b', pts: '+100',
+        lines: ['KASTER DYNAMIT I EN HØJ BUE. DEN SPRINGER', 'VED JORDEN (BOM!) - HOLD AFSTAND!'] },
     ],
   },
   {

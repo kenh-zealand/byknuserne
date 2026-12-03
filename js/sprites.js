@@ -802,6 +802,53 @@ const SMALL = {
       'kk..kk...',
     ],
   ],
+  // soldat med dynamit (uden gevær): går med en stang dynamit i hånden og kaster den i en bue
+  soldier_dyn_walk: [
+    [
+      '.zAA...',
+      'zAAAa..',
+      'AAssk..',
+      '.Ssss..',
+      'AAAAs..',
+      'AAAArr.',
+      'AAAA...',
+      '.aa....',
+      'aa.aa..',
+      'kk..kk.',
+    ],
+    [
+      '.zAA...',
+      'zAAAa..',
+      'AAssk..',
+      '.Ssss..',
+      'AAAAs..',
+      'AAAArr.',
+      'AAAA...',
+      '.aa....',
+      '.aa....',
+      '.kkk...',
+    ],
+  ],
+  soldier_throw: [
+    [
+      '.....y.',
+      '....rr.',
+      '.zAAs..',
+      'zAAAA..',
+      'AAssk..',
+      '.Ssss..',
+      'AAAA...',
+      'AAAA...',
+      'AAAA...',
+      '.aa....',
+      'aa.aa..',
+      'kk..kk.',
+    ],
+  ],
+  dynamite: [
+    ['..y.', '.o..', 'rrr.', 'rrr.'],
+    ['.y..', 'yo..', 'rrr.', 'rrr.'],
+  ],
   civ_window: [
     [
       '..ss....',
