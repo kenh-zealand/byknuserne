@@ -347,7 +347,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   }
 
   // ---------------- monster-opdatering ----------------
-  function tryClimb(m) {
+  // away: hvis sat (-1/1), klatres der ikke, når man trykker væk fra bygningssiden (så bliver det et hop)
+  function tryClimb(m, away = 0) {
     let best = null, bd = 13;
     for (const b of buildings) {
       if (!standing(b) || m.onRoof === b) continue;
@@ -357,6 +358,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       if (dr < bd) { bd = dr; best = { b, side: 1 }; }
     }
     if (!best) return false;
+    if (away && away === best.side) return false;
     attachClimb(m, best.b, best.side, m.y);
     return true;
   }
@@ -384,8 +386,19 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     return null;
   }
 
+  const DOUBLE_TAP = 14; // frames mellem to op-tryk, der tæller som dobbelttryk
+
+  function doJump(m, mx) {
+    m.vy = JUMP_V; m.state = 'air'; m.onRoof = null; m.climbB = null;
+    m.vx = mx * WALK; if (mx) m.facing = mx; ev('jump');
+  }
+
   function updateMonster(m, inp) {
     m.animT++;
+    if (m.upTapT > 0) m.upTapT--;
+    // Dobbelttryk på op: registreres her, så det også virker lige efter, at første tryk startede en klatring
+    let dblUp = false;
+    if (inp.upPressed) { dblUp = m.upTapT > 0; m.upTapT = dblUp ? 0 : DOUBLE_TAP; }
     if (m.state === 'gone') return;
     if (m.state === 'mini') {
       m.vy = Math.min(m.vy + GRAV, MAX_FALL);
@@ -436,12 +449,10 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       } else m.y = GROUND;
       if (m.state === 'ground' && !busy) {
         let climbed = false;
-        if (inp.up) climbed = tryClimb(m);
+        if (inp.up && !dblUp) climbed = tryClimb(m, mx);   // op + væk fra bygningen = hop, ikke klatring
         else if (inp.down && m.onRoof) tryClimbDown(m);
-        // Hop: hop-tasten, eller op-tasten når man ikke står ved en bygningsside
-        if (m.state === 'ground' && (inp.jumpPressed || (inp.upPressed && !climbed))) {
-          m.vy = JUMP_V; m.state = 'air'; m.onRoof = null; ev('jump');
-        }
+        // Hop: hop-tasten, dobbelttryk op, eller op når man ikke klatrer (fx op + til siden)
+        if (m.state === 'ground' && (inp.jumpPressed || dblUp || (inp.upPressed && !climbed))) doJump(m, mx);
       }
     } else if (m.state === 'air') {
       if (m.knockT > 0) m.x += m.vx;
@@ -459,13 +470,16 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       if (landed) {
         if (m.vy > 3) { ev('land'); world.shake = Math.max(world.shake, 1); }
         m.state = 'ground'; m.vy = 0; m.knockT = 0;
-      } else if (!busy && inp.up && m.vy > -1.5) tryClimb(m);
+      } else if (!busy && inp.up && m.vy > -1.5) tryClimb(m, mx);
     } else if (m.state === 'climb') {
       const b = m.climbB;
       if (!standing(b)) { fall(m); return; }
       m.climbMoving = false;
       if (!busy) {
-        if (inp.jumpPressed) {
+        if (dblUp && m.y >= GROUND - 8) {
+          // Andet op-tryk lige efter at have grebet fat nede ved jorden: lav det om til et hop
+          m.x += m.side * 5; doJump(m, mx);
+        } else if (inp.jumpPressed) {
           m.state = 'air'; m.climbB = null; m.vy = -3.2; m.vx = m.side * WALK * 1.4;
           m.knockT = 14; m.facing = m.side; ev('jump');
         } else if (mx === m.side) {
