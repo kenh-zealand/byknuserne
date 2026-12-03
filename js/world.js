@@ -2,6 +2,7 @@
 // Se KONTRAKT.md. Logisk opløsning 384x216, gaden ved y=196, fast tidsskridt 1/60 s.
 import { drawText } from './sprites.js';
 import { TAUNTS, wrapTaunt } from './taunts.js';
+import { statsFor } from './monsters.js';
 
 // ---------------------------------------------------------------------------
 // Konstanter
@@ -9,6 +10,8 @@ import { TAUNTS, wrapTaunt } from './taunts.js';
 const W = 384, H = 216, GROUND = 196, T = 16;
 const GRAV = 0.22, MAX_FALL = 6, JUMP_V = -5.0, WALK = 1.15, CLIMB = 0.85;
 const HB_HALF = 7, HB_H = 26;                 // monster-hitbox (bund-midte)
+// Faldskade: fald under SAFE_FALL px er gratis; derover koster hver pixel FALL_DMG energi (højst FALL_MAX).
+const SAFE_FALL = 64, FALL_DMG = 0.3, FALL_MAX = 35;
 const PUNCH_LEN = 16, PUNCH_HIT_AT = 12;      // slaget rammer, når timeren passerer 12
 const COLLAPSE_AT = 0.55;                     // andel huller før bygningen vælter
 const RESPAWN_FRAMES = 180;                   // 3 s
@@ -69,7 +72,7 @@ function difficulty(L) {
     soldierEvery: Math.max(150, 420 - L * 30),
     soldierFire: Math.max(70, 170 - L * 10),
     bulletSpeed: Math.min(1.35 + L * 0.08, 2.4),
-    bulletDmg: L < 3 ? 2 : 3,
+    bulletDmg: (L < 3 ? 2 : 3) * 1.25,                    // alm. skud giver 25% mere skade
     aimJitter: Math.max(0.05, 0.22 - L * 0.02),
     tankMax: L >= 2 ? Math.min(1 + Math.floor((L - 2) / 3), 3) : 0,
     tankEvery: Math.max(360, 900 - L * 50),
@@ -190,7 +193,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       x: START_X[slot] ?? 192, y: GROUND, vx: 0, vy: 0, facing: slot === 2 ? -1 : 1,
       state: 'ground', onRoof: null, climbB: null, side: 0, climbMoving: false,
       punchTimer: 0, punchDir: 'side', eatTimer: 0, hurtTimer: 0, invuln: 0, spawnInvuln: 0,
-      knockT: 0, respawnT: 0, animT: 0,
+      knockT: 0, respawnT: 0, animT: 0, fallTop: null,
+      st: statsFor(id),                                    // monsterets styrker/svagheder (monsters.js)
       get alive() { return this.state === 'ground' || this.state === 'air' || this.state === 'climb'; },
     };
     if (m.lives <= 0) { m.active = false; m.state = 'gone'; }
@@ -238,11 +242,22 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   function hurtMonster(m, dmg, force = false) {
     if (!m.alive) return false;
     if (!force && (m.invuln > 0 || m.spawnInvuln > 0)) return false;
-    m.health = Math.max(0, m.health - dmg);
+    m.health = Math.max(0, m.health - dmg * m.st.armor);
     m.hurtTimer = 14; m.invuln = 12;
     ev('hurt');
     if (m.health <= 0) shrink(m);
     return true;
+  }
+
+  /** Skade efter et fald på `dist` pixels. Ingen skade lige efter genopstart. */
+  function fallDamage(m, dist) {
+    if (dist <= SAFE_FALL || m.spawnInvuln > 0 || m.st.fall <= 0) return;
+    const dmg = Math.min(FALL_MAX, (dist - SAFE_FALL) * FALL_DMG) * m.st.fall;
+    if (dmg < 1) return;
+    hurtMonster(m, dmg, true);
+    world.shake = Math.max(world.shake, 3);
+    spawnPart('fx_dust', m.x, m.y, 2, 0.3);
+    floatText('AV! -' + Math.round(dmg * m.st.armor), m.x, m.y - 34, '#ff9b6b');
   }
 
   function fall(m) { m.state = 'air'; m.onRoof = null; m.climbB = null; if (m.vy < 0) m.vy = 0; }
@@ -262,7 +277,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   function respawn(m) {
     m.health = 100; m.state = 'air';
     m.x = 24 + rng() * (W - 48); m.y = -10; m.vx = 0; m.vy = 0;
-    m.spawnInvuln = SPAWN_INVULN; m.invuln = 0; m.hurtTimer = 0; m.knockT = 0;
+    m.spawnInvuln = SPAWN_INVULN; m.invuln = 0; m.hurtTimer = 0; m.knockT = 0; m.fallTop = null;
   }
 
   // ---------------- bygninger ----------------
@@ -390,8 +405,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   const DOUBLE_TAP = 20; // frames (~0,33 s) mellem to op-tryk, der tæller som dobbelttryk
 
   function doJump(m, mx) {
-    m.vy = JUMP_V; m.state = 'air'; m.onRoof = null; m.climbB = null;
-    m.vx = mx * WALK; if (mx) m.facing = mx; ev('jump');
+    m.vy = JUMP_V * m.st.jump; m.state = 'air'; m.onRoof = null; m.climbB = null;
+    m.vx = mx * WALK * m.st.walk; if (mx) m.facing = mx; ev('jump');
   }
 
   // ---------------- hån (vises i en ramme øverst på skærmen, se main.js drawTaunts) ----------------
@@ -414,7 +429,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     const pick = pool[Math.floor(Math.random() * pool.length)];  // kosmetisk: påvirker ikke spillets tilfældighed
     m.lastTaunt = pick;
     const text = pick.replace(/\{X\}/g, target ? target.name : '');
-    m.taunt = { lines: wrapTaunt(text, 15), t: TAUNT_FRAMES }; // vises i HUD-rammen øverst (main.js)
+    m.taunt = { lines: wrapTaunt(text, 20), t: TAUNT_FRAMES }; // vises i spillerens pointtavle (main.js)
     m.tauntCd = TAUNT_COOLDOWN;
     ev('select');
   }
@@ -443,16 +458,18 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
 
     // energi tikker ned
     if (completeT === 0) {
-      m.health -= diff.drain;
+      m.health -= diff.drain * m.st.drain;
       if (m.health <= 0) { m.health = 0; shrink(m); return; }
     }
 
     if (m.eatTimer > 0) m.eatTimer--;
+    const punchReady = m.punchTimer <= m.st.punchReady;  // VOLT kan slå igen lidt før slaget er færdigt
     if (m.punchTimer > 0) {
       m.punchTimer--;
       if (m.punchTimer === PUNCH_HIT_AT) doPunchHit(m);
       if (!m.alive) return;
-    } else if (inp.punchPressed && m.eatTimer === 0) {
+    }
+    if (punchReady && inp.punchPressed && m.eatTimer === 0) {
       m.punchTimer = PUNCH_LEN;
       if (inp.up) m.punchDir = 'up';
       else if (inp.down && (m.state !== 'ground' || m.onRoof)) m.punchDir = 'down';
@@ -467,7 +484,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
 
     if (m.state === 'ground') {
       if (m.knockT > 0) { m.x += m.vx; m.vx *= 0.85; }
-      else { m.vx = mx * WALK; if (mx) m.facing = mx; m.x += m.vx; }
+      else { m.vx = mx * WALK * m.st.walk; if (mx) m.facing = mx; m.x += m.vx; }
       m.x = clamp(m.x, 8, W - 8);
       if (m.onRoof) {
         const b = m.onRoof;
@@ -483,11 +500,12 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       }
     } else if (m.state === 'air') {
       if (m.knockT > 0) m.x += m.vx;
-      else { m.vx = mx * WALK; if (mx) m.facing = mx; m.x += m.vx; }
+      else { m.vx = mx * WALK * m.st.walk; if (mx) m.facing = mx; m.x += m.vx; }
       m.x = clamp(m.x, 8, W - 8);
       const prevY = m.y;
       m.vy = Math.min(m.vy + GRAV, MAX_FALL);
       m.y += m.vy;
+      if (m.fallTop == null || m.y < m.fallTop) m.fallTop = m.y;   // højeste punkt i dette fald
       let landed = false;
       if (m.vy > 0) {
         const b = roofLanding(m.x, prevY, m.y);
@@ -497,6 +515,9 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       if (landed) {
         if (m.vy > 3) { ev('land'); world.shake = Math.max(world.shake, 1); }
         m.state = 'ground'; m.vy = 0; m.knockT = 0;
+        fallDamage(m, m.y - (m.fallTop ?? m.y));
+        m.fallTop = null;
+        if (!m.alive) return;
       } else if (!busy && inp.up && m.vy > -1.5) tryClimb(m, mx);
     } else if (m.state === 'climb') {
       const b = m.climbB;
@@ -513,13 +534,13 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
         } else if (mx === m.side) {
           m.facing = m.side; m.vx = m.side * 0.5; fall(m);
         } else if (inp.up) {
-          m.y -= CLIMB; m.climbMoving = true;
+          m.y -= CLIMB * m.st.climb; m.climbMoving = true;
           if (m.y <= b.top + 3) {
             m.y = b.top; m.x = m.side < 0 ? b.x + 8 : b.x + b.w - 8;
             m.state = 'ground'; m.onRoof = b; m.climbB = null;
           }
         } else if (inp.down) {
-          m.y += CLIMB; m.climbMoving = true;
+          m.y += CLIMB * m.st.climb; m.climbMoving = true;
           if (m.y >= GROUND) { m.y = GROUND; m.state = 'ground'; m.climbB = null; }
         }
       }

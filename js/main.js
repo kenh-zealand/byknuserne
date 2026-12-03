@@ -14,6 +14,7 @@ import { createWorld } from './world.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { VERSION } from './version.js';
+import { statsFor } from './monsters.js';
 import {
   checkServer, openConnection, createRecorder, packFrame, createPlayer,
   encodeInput, decodeInput, mergeInputs, HELD_MASK,
@@ -770,11 +771,20 @@ function drawHUD() {
     const x0 = s * 128;
     const p = ps[s];
     const col = SLOT_COLORS[s];
+    // når spilleren håner, vokser feltet nedad, så hånen kan stå under navn og point
+    const taunt = p && p.active && p.taunt ? p.taunt.lines.slice(0, 2) : null;
+    const h = taunt ? 27 + taunt.length * 9 : 25;
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(x0 + 1, 1, 126, 25);
+    ctx.fillRect(x0 + 1, 1, 126, h);
     ctx.fillStyle = col;
     ctx.fillRect(x0 + 1, 1, 126, 1);
-    ctx.fillRect(x0 + 1, 25, 126, 1);
+    ctx.fillRect(x0 + 1, h, 126, 1);
+    if (taunt) {
+      ctx.save();
+      ctx.globalAlpha = p.taunt.t < 30 ? 0.3 + 0.7 * p.taunt.t / 30 : 1;
+      taunt.forEach((l, i) => text(l, x0 + 64, 27 + i * 9, { color: '#fffbe8', align: 'center' }));
+      ctx.restore();
+    }
 
     if (!p || !p.active) {
       if (blink(30)) text('TRYK SLÅ', x0 + 64, 6, { color: col, align: 'center' });
@@ -799,34 +809,6 @@ function drawHUD() {
     ctx.fillRect(x0 + 29, 12, Math.round(bw * hp / 100), 4);
 
     text(pad6(p.score), x0 + 29, 18, { color: '#fff' });
-  }
-}
-
-/** Hån-rammen: under pointtavlen, delt i tre felter (ét pr. spiller) med afsenderens portræt. */
-function drawTaunts() {
-  const ps = (g.world && g.world.players) || [];
-  for (let s = 0; s < 3; s++) {
-    const p = ps[s];
-    if (!p || !p.taunt) continue;
-    const lines = p.taunt.lines.slice(0, 3);
-    const x0 = s * 128, y0 = 27, h = 31;
-    const col = SLOT_COLORS[s];
-    ctx.save();
-    ctx.globalAlpha = p.taunt.t < 30 ? p.taunt.t / 30 : 1; // tones ud til sidst
-    ctx.fillStyle = '#1a1424';
-    ctx.fillRect(x0 + 1, y0, 126, h);
-    ctx.fillStyle = '#fffbe8';
-    ctx.fillRect(x0 + 2, y0 + 1, 124, h - 2);
-    ctx.fillStyle = col;
-    ctx.fillRect(x0 + 2, y0 + 1, 124, 1);
-    // portræt af afsenderen
-    ctx.fillStyle = col;
-    ctx.fillRect(x0 + 3, y0 + 3, 26, 26);
-    sprites.draw(ctx, 'portrait_' + p.monster, 0, x0 + 16, y0 + 28);
-    // teksten, lodret centreret
-    const ty = y0 + Math.round((h - lines.length * 9) / 2) + 1;
-    lines.forEach((l, i) => text(l, x0 + 33, ty + i * 9, { color: '#1a1424', shadow: false }));
-    ctx.restore();
   }
 }
 
@@ -924,9 +906,10 @@ function drawSelect() {
     }
     text(info.name, cx, 98, { color: info.color, scale: 2, align: 'center' });
     const anim = c.ready ? 'punch' : 'idle';
-    sprites.draw(ctx, 'mon_' + m + '_' + anim, Math.floor(g.frame / (c.ready ? 10 : 20)), cx, 150, { flip: s === 2 });
-    text(info.desc[0], cx, 156, { color: '#ccc', align: 'center' });
-    text(info.desc[1], cx, 165, { color: '#ccc', align: 'center' });
+    sprites.draw(ctx, 'mon_' + m + '_' + anim, Math.floor(g.frame / (c.ready ? 10 : 20)), cx, 146, { flip: s === 2 });
+    // styrker (+) og svaghed (-)
+    statsFor(m).traits.forEach((t, i) =>
+      text(t, x + 7, 149 + i * 9, { color: t[0] === '+' ? '#8dff8d' : '#ff8d8d' }));
     if (c.ready) {
       ctx.fillStyle = '#1e6e1e';
       ctx.fillRect(cx - 30, 176, 60, 16);
@@ -976,7 +959,6 @@ function drawCity() {
 function drawGame() {
   drawWorld();
   drawHUD();
-  drawTaunts();
   if (g.overT > 0) {
     dim(Math.min(0.5, g.overT / 120));
     if (blink(20)) text('TRYK SLÅ FOR AT FORTSÆTTE', W / 2, 100, { color: '#fff', align: 'center' });

@@ -9,6 +9,19 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.1.0 – 2026-12-03
+
+### Tilføjet
+- **Faldskade**: falder eller hopper man ned fra mere end ca. 64 px (fx et tag), koster det energi – jo højere, jo mere (højst 35).
+- **Hvert monster har sine egne styrker og en svaghed**, som står på monstervalget:
+  - **GRUS**: tager 30% mindre skade og halv faldskade – men er langsom (går, klatrer og hopper lidt langsommere).
+  - **SLIMO**: klatrer 45% hurtigere og tager ingen faldskade – men tager 15% mere skade.
+  - **VOLT**: slår ca. 30% hurtigere og løber 10% hurtigere – men mister energi 25% hurtigere.
+
+### Ændret
+- Almindelige skud fra soldater og helikoptere giver **25% mere skade**.
+- **Hån** vises nu kortvarigt i spillerens eget felt i pointtavlen under navn og point (feltet vokser lidt, mens hånen står der) i stedet for i en separat ramme.
+
 ## 1.0.0 – 2026-12-03
 
 Første offentlige version på [keha.dk/byknuserne](https://keha.dk/byknuserne/).

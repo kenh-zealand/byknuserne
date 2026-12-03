@@ -25,7 +25,17 @@ Vil du også kunne spille over nettet, så start i stedet med `node server.js` (
 
 - **Hop**: tryk op to gange hurtigt, eller op + til siden for et skråt hop. Op alene ved en bygning klatrer.
 - **Slå op/ned**: hold op eller ned, mens du slår.
-- **Hån**: monsteret råber en tilfældig hån (50 forskellige) i rammen øverst på skærmen.
+- **Hån**: monsteret råber en tilfældig hån (50 forskellige), som står kort i spillerens felt i pointtavlen.
+
+### Monstre
+
+| Monster | Fordele | Svaghed |
+|---------|---------|---------|
+| GRUS    | 30% mindre skade, halv faldskade | langsom |
+| SLIMO   | klatrer hurtigt, ingen faldskade | 15% mere skade |
+| VOLT    | slår og løber hurtigere | mister energi hurtigere |
+
+Falder man fra mere end ca. 64 px (fx ned fra et tag), giver det faldskade. Værdierne står i `js/monsters.js`.
 - **Enter**: start / bekræft
 - **Escape**: pause. I pausen kan man vælge **Fortsæt** eller **Afslut til menuen**.
 - **M**: slå al lyd til og fra

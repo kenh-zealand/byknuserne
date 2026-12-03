@@ -29,7 +29,9 @@ Derefter genopstår det efter 3 sekunder, hvis spilleren har liv tilbage (3 liv 
 | 2       | KeyI/J/K/L       | KeyO     | KeyP      |
 | 3       | Piletaster       | Numpad1 eller Period | Numpad2 eller Slash |
 Hop: dobbelttryk op (inden for 20 frames) eller op + væk fra bygningen; tastaturet har ingen hop-tast.
-Hån: `tauntPressed` → world sætter `player.taunt = { lines, t }` (tekst fra js/taunts.js); main.js viser den i en ramme under HUD'en.
+Hån: `tauntPressed` → world sætter `player.taunt = { lines, t }` (tekst fra js/taunts.js, højst 2 linjer á 20 tegn); main.js viser den i spillerens HUD-felt, som vokser nedad imens.
+Monsterstyrker: `js/monsters.js` (`statsFor(id)` → walk/climb/jump/armor/fall/punchReady/drain + `traits` til monstervalget). world.js gemmer dem i `player.st`.
+Faldskade: fald over 64 px giver (fald − 64) × 0,3 skade (højst 35) × `st.fall`.
 Gamepads: gamepad 0/1/2 → spiller 1/2/3 (d-pad/venstre stick, A = hop, Y = hån, X/B = slå).
 Spiller tilslutter sig (også midt i spillet) ved at trykke **Slå**. Enter = start, Escape = pause.
 
