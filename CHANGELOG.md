@@ -9,6 +9,12 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.9.1 – 2026-12-03
+
+### Rettet
+- **Soldater og betjente på gaden** forsvandt bare, når man slog dem – kun almindelige byfolk blev sparket, ædt eller trampet. Nu får alle på gaden samme behandling: **spark 40%, æd 35%, tramp 25%**. Sparkede soldater og betjente lander og løber væk (uden at skyde), og mast ligger de fladt på fortovet.
+- Et slag rammer nu kun én person på gaden ad gangen, så man kan se, hvad der sker.
+
 ## 1.9.0 – 2026-12-03
 
 ### Tilføjet

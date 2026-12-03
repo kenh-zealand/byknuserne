@@ -877,6 +877,16 @@ const SMALL = {
     'oossccccbk',
     '.rcBcccbk.',
   ]],
+  soldier_flat: [[
+    '..r.....r..',
+    'zAAsssAAAak',
+    '.rAzAAAaak.',
+  ]],
+  police_flat: [[
+    '..r.....r..',
+    'bbbsssBBBbk',
+    '.rBbBBBbbk.',
+  ]],
   civ_walk: [
     [
       '.oo.',

@@ -7,7 +7,7 @@ export const GUIDE_PAGES = [
     title: 'FJENDER',
     rows: [
       { sprite: 'soldier_walk', name: 'SOLDAT', color: '#9fd36b', pts: '+100',
-        lines: ['GÅR PÅ GADEN OG SKYDER PÅ DIG.', 'ÉT SLAG, SÅ ER HAN VÆK (+3 ENERGI).'] },
+        lines: ['GÅR PÅ GADEN OG SKYDER PÅ DIG. SLÅ HAM:', 'SÅ BLIVER HAN SPARKET, ÆDT ELLER TRAMPET.'] },
       { sprite: 'soldier_shoot', name: 'SOLDAT I VINDUE', color: '#9fd36b', pts: '+100',
         lines: ['FRA DAG 2. SKYDER FRA VINDUERNE.', 'SMADR RUDEN OG SPIS HAM (+8 ENERGI).'] },
       { sprite: 'tank', name: 'KAMPVOGN', color: '#c8b46a', pts: '+100',
@@ -22,7 +22,7 @@ export const GUIDE_PAGES = [
       { sprite: 'police_car', name: 'POLITIBIL', color: '#8fb8ff', pts: '+200',
         lines: ['KOMMER MED SIRENE OG SÆTTER TO BETJENTE', 'AF. TÅLER 2 SLAG.'] },
       { sprite: 'police_shoot', name: 'BETJENT', color: '#8fb8ff', pts: '+100',
-        lines: ['SKYDER MED PISTOL - KUN HALVT SÅ TIT SOM', 'SOLDATER, OG SVAGERE. ÉT SLAG (+3 ENERGI).'] },
+        lines: ['SKYDER MED PISTOL - KUN HALVT SÅ TIT SOM', 'SOLDATER. SPARK, ÆD ELLER TRAMP HAM.'] },
       { sprite: 'soldier_throw', name: 'DYNAMITSOLDAT', color: '#ffb36b', pts: '+100',
         lines: ['KASTER DYNAMIT I EN HØJ BUE. DEN SPRINGER', 'VED JORDEN (BOM!) - HOLD AFSTAND!'] },
     ],
