@@ -1,0 +1,929 @@
+// world.js – BYKNUSERNE gameplay (GAMEPLAY-agenten)
+// Se KONTRAKT.md. Logisk opløsning 384x216, gaden ved y=196, fast tidsskridt 1/60 s.
+import { drawText } from './sprites.js';
+
+// ---------------------------------------------------------------------------
+// Konstanter
+// ---------------------------------------------------------------------------
+const W = 384, H = 216, GROUND = 196, T = 16;
+const GRAV = 0.22, MAX_FALL = 6, JUMP_V = -4.3, WALK = 1.15, CLIMB = 0.85;
+const HB_HALF = 7, HB_H = 26;                 // monster-hitbox (bund-midte)
+const PUNCH_LEN = 16, PUNCH_HIT_AT = 12;      // slaget rammer, når timeren passerer 12
+const COLLAPSE_AT = 0.55;                     // andel huller før bygningen vælter
+const RESPAWN_FRAMES = 180;                   // 3 s
+const SPAWN_INVULN = 150;                     // 2,5 s blink efter genopståen
+const MAX_EVENTS = 64;
+
+const NAMES = { grus: 'GRUS', slimo: 'SLIMO', volt: 'VOLT' };
+const START_X = [48, 192, 336];
+const CITIES = [
+  'ODENSE', 'AARHUS', 'AALBORG', 'ESBJERG', 'RANDERS', 'KOLDING', 'HORSENS', 'VEJLE',
+  'ROSKILDE', 'HERNING', 'SILKEBORG', 'NÆSTVED', 'FREDERICIA', 'VIBORG', 'KØGE',
+  'HOLSTEBRO', 'SLAGELSE', 'HILLERØD', 'SØNDERBORG', 'SVENDBORG', 'HJØRRING', 'HOLBÆK',
+  'FREDERIKSHAVN', 'RINGSTED', 'SKIVE', 'THISTED', 'KØBENHAVN',
+];
+const SKIES = ['#8fd0f0', '#f6b77a', '#9db4f0', '#f19a8e', '#7fd6c2', '#c9a4e8'];
+const STYLES = ['a', 'b', 'c'];
+
+// Seedet PRNG (mulberry32)
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return function rng() {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------------- skyer (CC0 "Pixel Art Clouds" af DustDFG, se CREDITS.md) ----------------
+// Kosmetisk baggrund: driver langsomt; mangler billedet, tegnes blot ingen skyer.
+const CLOUD_IMG = typeof Image !== 'undefined' ? new Image() : null;
+if (CLOUD_IMG) CLOUD_IMG.src = new URL('../assets/img/clouds.png', import.meta.url).href;
+const CLOUD_RECTS = [[3, 4, 63, 19], [3, 28, 63, 19], [74, 0, 37, 24], [74, 24, 37, 24], [6, 59, 86, 48]];
+function drawClouds(ctx, level) {
+  if (!CLOUD_IMG || !CLOUD_IMG.complete || !CLOUD_IMG.naturalWidth) return;
+  const t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+  const n = 4 + (level % 3);
+  for (let i = 0; i < n; i++) {
+    const r = CLOUD_RECTS[(i * 3 + level) % CLOUD_RECTS.length];
+    const speed = 2 + ((i * 7 + level) % 5);          // px/s, fjerne skyer langsomt
+    const span = W + r[2] + 40;
+    const x = Math.floor(((i * 97 + level * 53 + t * speed) % span) - r[2] - 20);
+    const y = 34 + ((i * 41 + level * 17) % 70);
+    ctx.drawImage(CLOUD_IMG, r[0], r[1], r[2], r[3], x, y, r[2], r[3]);
+  }
+}
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const overlap = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+const inRect = (x, y, r) => x >= r.l && x <= r.r && y >= r.t && y <= r.b;
+
+// ---------------------------------------------------------------------------
+// Sværhedsgrad
+// ---------------------------------------------------------------------------
+function difficulty(L) {
+  return {
+    soldierMax: Math.min(1 + Math.ceil(L / 2), 6),          // L1: 2
+    soldierEvery: Math.max(150, 420 - L * 30),
+    soldierFire: Math.max(70, 170 - L * 10),
+    bulletSpeed: Math.min(1.35 + L * 0.08, 2.4),
+    bulletDmg: L < 3 ? 2 : 3,
+    aimJitter: Math.max(0.05, 0.22 - L * 0.02),
+    tankMax: L >= 2 ? Math.min(1 + Math.floor((L - 2) / 3), 3) : 0,
+    tankEvery: Math.max(360, 900 - L * 50),
+    tankFire: Math.max(110, 240 - L * 12),
+    heliMax: L >= 3 ? Math.min(1 + Math.floor((L - 3) / 3), 3) : 0,
+    heliEvery: Math.max(420, 1000 - L * 50),
+    heliFire: Math.max(90, 200 - L * 10),
+    winSoldier: L >= 2 ? Math.min(0.02 + 0.015 * L, 0.12) : 0,
+    bomb: Math.min(0.03 + 0.01 * L, 0.1),
+    drain: (0.3 + 0.03 * Math.min(L, 10)) / 60,           // energi pr. frame
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Byopbygning
+// ---------------------------------------------------------------------------
+function buildCity(level, rng) {
+  let n = clamp(3 + Math.floor((level - 1) / 2) + (rng() < 0.5 ? 1 : 0), 3, 6);
+  if (level === 1) n = 3 + (rng() < 0.5 ? 1 : 0);
+  const maxFloors = Math.min(9, 5 + level);
+  const widths = [];
+  for (let i = 0; i < n; i++) widths.push(3 + Math.floor(rng() * 3));
+  const margin = 8;
+  const gapFor = (k) => (k >= 6 ? 16 : 20);
+  const need = () => widths.reduce((s, w) => s + w * T, 0) + (widths.length - 1) * gapFor(widths.length) + 2 * margin;
+  while (need() > W) {
+    let wi = -1;
+    for (let i = 0; i < widths.length; i++) if (widths[i] > 3 && (wi < 0 || widths[i] > widths[wi])) wi = i;
+    if (wi >= 0) widths[wi]--; else widths.pop();
+  }
+  n = widths.length;
+  const gap = gapFor(n);
+  const slack = W - need();
+  // fordel ekstra plads tilfældigt på n+1 mellemrum
+  const weights = []; let ws = 0;
+  for (let i = 0; i <= n; i++) { const w = 0.3 + rng(); weights.push(w); ws += w; }
+  const extra = weights.map((w) => Math.floor((w / ws) * slack));
+  const buildings = [];
+  let x = margin + extra[0];
+  for (let i = 0; i < n; i++) {
+    const cols = widths[i];
+    const floors = 4 + Math.floor(rng() * (maxFloors - 3));
+    const rows = floors + 1; // + tagrække
+    buildings.push(makeBuilding(x, cols, rows, STYLES[Math.floor(rng() * 3)], rng, level));
+    x += cols * T + gap + extra[i + 1];
+  }
+  return buildings;
+}
+
+function makeBuilding(x, cols, rows, style, rng, level) {
+  const d = difficulty(level);
+  const tiles = [];
+  const winPattern = rng() < 0.5; // hvert andet felt vindue eller alle
+  for (let r = 0; r < rows; r++) {
+    const row = [];
+    for (let c = 0; c < cols; c++) {
+      let kind;
+      if (r === 0) kind = 'roof';
+      else if (winPattern) kind = (c + r) % 2 === 0 || rng() < 0.3 ? 'window' : 'wall';
+      else kind = rng() < 0.75 ? 'window' : 'wall';
+      const t = { kind, hp: 2, maxHp: 2, hole: false, broken: false, lit: rng() < 0.35, content: null, fireT: 0 };
+      if (kind === 'window') {
+        const p = rng();
+        let acc = 0;
+        if (p < (acc += 0.10)) t.content = 'civ';
+        else if (p < (acc += 0.05)) t.content = 'food';
+        else if (p < (acc += d.bomb)) t.content = 'bomb';
+        else if (p < (acc += 0.02)) t.content = 'star';
+        else if (p < (acc += 0.015)) t.content = 'battery';
+        else if (p < (acc += d.winSoldier)) t.content = 'soldier';
+        t.fireT = 60 + Math.floor(rng() * 120);
+      }
+      row.push(t);
+    }
+    tiles.push(row);
+  }
+  return {
+    x, cols, rows, w: cols * T, top: GROUND - rows * T, style, tiles,
+    holes: 0, total: cols * rows, state: 'standing', sink: 0, lastHitBy: -1,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// createWorld
+// ---------------------------------------------------------------------------
+export function createWorld({ level = 1, sprites, players = [] } = {}) {
+  level = Math.max(1, Math.floor(level) || 1);
+  const cityRng = makeRng(level * 9973 + 17);
+  const rng = makeRng(level * 7919 + 1234567);
+  const diff = difficulty(level);
+  const buildings = buildCity(level, cityRng);
+
+  const soldiers = [], tanks = [], helis = [], civs = [], shots = [], parts = [], texts = [];
+  const timers = {
+    soldier: 240, tank: 600, heli: 900, winSpawn: 200, civ: 360,
+  };
+  let completeT = 0;
+  let frame = 0;
+
+  const world = {
+    level,
+    cityName: CITIES[(level - 1) % CITIES.length],
+    players: [null, null, null],
+    events: [],
+    shake: 0,
+    buildings,
+    update, draw, addPlayer, isComplete, isGameOver,
+  };
+
+  function ev(name) { if (world.events.length < MAX_EVENTS) world.events.push(name); }
+
+  // ---------------- spillere / monstre ----------------
+  function makeMonster(slot, monster, score, lives) {
+    const id = NAMES[monster] ? monster : 'grus';
+    const m = {
+      slot, monster: id, name: NAMES[id], health: 100, score: score || 0,
+      lives: lives == null ? 3 : lives, active: true,
+      x: START_X[slot] ?? 192, y: GROUND, vx: 0, vy: 0, facing: slot === 2 ? -1 : 1,
+      state: 'ground', onRoof: null, climbB: null, side: 0, climbMoving: false,
+      punchTimer: 0, punchDir: 'side', eatTimer: 0, hurtTimer: 0, invuln: 0, spawnInvuln: 0,
+      knockT: 0, respawnT: 0, animT: 0,
+      get alive() { return this.state === 'ground' || this.state === 'air' || this.state === 'climb'; },
+    };
+    if (m.lives <= 0) { m.active = false; m.state = 'gone'; }
+    return m;
+  }
+
+  for (const ps of players) {
+    if (!ps) continue;
+    const slot = ps.slot | 0;
+    if (slot < 0 || slot > 2) continue;
+    world.players[slot] = makeMonster(slot, ps.monster, ps.score, ps.lives);
+  }
+
+  function addPlayer(slot, monster) {
+    if (slot < 0 || slot > 2) return null;
+    const cur = world.players[slot];
+    if (cur && cur.active) return cur;
+    const m = makeMonster(slot, monster, 0, 3);
+    m.state = 'air'; m.y = -10; m.spawnInvuln = SPAWN_INVULN;
+    world.players[slot] = m;
+    ev('join');
+    return m;
+  }
+
+  const monsters = () => world.players.filter((p) => p && p.alive);
+  const hb = (m) => ({ l: m.x - HB_HALF, r: m.x + HB_HALF, t: m.y - HB_H, b: m.y });
+
+  function nearestMonster(x, y, maxD = Infinity) {
+    let best = null, bd = maxD;
+    for (const m of monsters()) {
+      const d = Math.abs(m.x - x) + Math.abs(m.y - y) * 0.5;
+      if (d < bd) { bd = d; best = m; }
+    }
+    return best;
+  }
+
+  function addScore(m, pts, x, y) {
+    if (!m) return;
+    m.score += pts;
+    floatText('+' + pts, x, y, '#ffe066');
+  }
+
+  function heal(m, amt) { m.health = clamp(m.health + amt, 0, 100); }
+
+  function hurtMonster(m, dmg, force = false) {
+    if (!m.alive) return false;
+    if (!force && (m.invuln > 0 || m.spawnInvuln > 0)) return false;
+    m.health = Math.max(0, m.health - dmg);
+    m.hurtTimer = 14; m.invuln = 12;
+    ev('hurt');
+    if (m.health <= 0) shrink(m);
+    return true;
+  }
+
+  function fall(m) { m.state = 'air'; m.onRoof = null; m.climbB = null; if (m.vy < 0) m.vy = 0; }
+
+  function shrink(m) {
+    m.state = 'mini'; m.onRoof = null; m.climbB = null;
+    m.lives = Math.max(0, m.lives - 1);
+    m.punchTimer = 0; m.eatTimer = 0; m.hurtTimer = 0; m.knockT = 0;
+    m.vx = m.x < W / 2 ? -1.4 : 1.4; m.vy = -3.5;
+    m.respawnT = RESPAWN_FRAMES;
+    m.health = 0;
+    ev('shrink');
+    spawnPart('fx_hit', m.x, m.y - 10, 2, 0.25);
+    floatText('AV!', m.x, m.y - 30, '#ff6b6b');
+  }
+
+  function respawn(m) {
+    m.health = 100; m.state = 'air';
+    m.x = 24 + rng() * (W - 48); m.y = -10; m.vx = 0; m.vy = 0;
+    m.spawnInvuln = SPAWN_INVULN; m.invuln = 0; m.hurtTimer = 0; m.knockT = 0;
+  }
+
+  // ---------------- bygninger ----------------
+  const standing = (b) => b && b.state === 'standing';
+
+  function tileAt(x, y) {
+    for (const b of buildings) {
+      if (!standing(b)) continue;
+      if (x >= b.x && x < b.x + b.w && y >= b.top && y < GROUND) {
+        const c = Math.floor((x - b.x) / T), r = Math.floor((y - b.top) / T);
+        return { b, r, c, tile: b.tiles[r][c] };
+      }
+    }
+    return null;
+  }
+
+  function makeHole(b, tile) {
+    if (tile.hole) return;
+    tile.hole = true; tile.content = null; tile.hp = 0;
+    b.holes++;
+    if (b.holes / b.total >= COLLAPSE_AT) startCollapse(b);
+  }
+
+  function startCollapse(b) {
+    if (b.state !== 'standing') return;
+    b.state = 'collapsing'; b.sink = 0;
+    ev('collapse');
+    world.shake = Math.max(world.shake, 4);
+    const m = world.players[b.lastHitBy];
+    if (m) addScore(m, 500, b.x + b.w / 2, b.top - 6);
+    for (const row of b.tiles) for (const t of row) t.content = null;
+    for (const p of world.players) {
+      if (!p) continue;
+      if (p.onRoof === b || p.climbB === b) fall(p);
+    }
+    const nCiv = 1 + Math.floor(rng() * 3);
+    for (let i = 0; i < nCiv; i++) spawnCiv(b.x + 4 + rng() * (b.w - 8));
+  }
+
+  function updateBuildings() {
+    let allDown = true;
+    for (const b of buildings) {
+      if (b.state === 'collapsing') {
+        allDown = false;
+        b.sink += 0.6;
+        world.shake = Math.max(world.shake, 2.5);
+        if (frame % 4 === 0) spawnPart('fx_dust', b.x + rng() * b.w, GROUND + 2, 4, 0.18, (rng() - 0.5) * 0.6, -0.3 - rng() * 0.4);
+        if (b.sink >= b.rows * T) {
+          b.state = 'rubble';
+          ev('crumble');
+          for (let i = 0; i < 6; i++) spawnPart('fx_dust', b.x + rng() * b.w, GROUND, 4, 0.15, (rng() - 0.5), -0.5 - rng() * 0.5);
+        }
+      } else if (b.state === 'standing') {
+        allDown = false;
+        // soldater i vinduer skyder
+        for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++) {
+          const t = b.tiles[r][c];
+          if (t.content !== 'soldier' || t.hole) continue;
+          if (--t.fireT > 0) continue;
+          t.fireT = Math.floor(diff.soldierFire * 1.4 * (0.8 + rng() * 0.4));
+          const sx = b.x + c * T + 8, sy = b.top + r * T + 10;
+          const tg = nearestMonster(sx, sy, 170);
+          if (tg) fireAt('bullet', sx, sy, tg.x, tg.y - 14, diff.bulletSpeed, diff.bulletDmg);
+        }
+      }
+    }
+    if (allDown) completeT++;
+  }
+
+  // dynamiske vinduesbeboere
+  function spawnWindowContent() {
+    const live = buildings.filter(standing);
+    if (!live.length) return;
+    const b = live[Math.floor(rng() * live.length)];
+    const r = 1 + Math.floor(rng() * (b.rows - 1)), c = Math.floor(rng() * b.cols);
+    const t = b.tiles[r][c];
+    if (t.kind !== 'window' || t.hole || t.content) return;
+    const p = rng();
+    if (p < diff.winSoldier * 2) { t.content = 'soldier'; t.fireT = 90; }
+    else if (p < 0.8) t.content = 'civ';
+    else if (p < 0.92) t.content = 'food';
+    else t.content = 'battery';
+  }
+
+  // ---------------- monster-opdatering ----------------
+  function tryClimb(m) {
+    let best = null, bd = 13;
+    for (const b of buildings) {
+      if (!standing(b) || m.onRoof === b) continue;
+      if (m.y <= b.top + 6 || m.y > GROUND) continue;
+      const dl = Math.abs(m.x - b.x), dr = Math.abs(m.x - (b.x + b.w));
+      if (dl < bd) { bd = dl; best = { b, side: -1 }; }
+      if (dr < bd) { bd = dr; best = { b, side: 1 }; }
+    }
+    if (!best) return false;
+    attachClimb(m, best.b, best.side, m.y);
+    return true;
+  }
+
+  function attachClimb(m, b, side, y) {
+    m.state = 'climb'; m.climbB = b; m.side = side; m.onRoof = null;
+    m.x = (side < 0 ? b.x : b.x + b.w) + side * 5;
+    m.y = clamp(y, b.top + 4, GROUND);
+    m.facing = -side; m.vx = 0; m.vy = 0; m.knockT = 0;
+  }
+
+  function tryClimbDown(m) {
+    const b = m.onRoof;
+    if (!standing(b)) return false;
+    if (Math.abs(m.x - b.x) <= 10) { attachClimb(m, b, -1, b.top + 18); return true; }
+    if (Math.abs(m.x - (b.x + b.w)) <= 10) { attachClimb(m, b, 1, b.top + 18); return true; }
+    return false;
+  }
+
+  function roofLanding(x, prevY, newY) {
+    for (const b of buildings) {
+      if (!standing(b)) continue;
+      if (x >= b.x && x <= b.x + b.w && prevY <= b.top + 0.01 && newY >= b.top) return b;
+    }
+    return null;
+  }
+
+  function updateMonster(m, inp) {
+    m.animT++;
+    if (m.state === 'gone') return;
+    if (m.state === 'mini') {
+      m.vy = Math.min(m.vy + GRAV, MAX_FALL);
+      m.x += m.vx; m.y += m.vy;
+      if (m.y >= GROUND) { m.y = GROUND; m.vy = Math.abs(m.vy) > 1 ? -Math.abs(m.vy) * 0.55 : 0; }
+      if (--m.respawnT <= 0) {
+        if (m.lives > 0) respawn(m);
+        else { m.state = 'gone'; m.active = false; }
+      }
+      return;
+    }
+    if (m.invuln > 0) m.invuln--;
+    if (m.spawnInvuln > 0) m.spawnInvuln--;
+    if (m.hurtTimer > 0) m.hurtTimer--;
+
+    // energi tikker ned
+    if (completeT === 0) {
+      m.health -= diff.drain;
+      if (m.health <= 0) { m.health = 0; shrink(m); return; }
+    }
+
+    if (m.eatTimer > 0) m.eatTimer--;
+    if (m.punchTimer > 0) {
+      m.punchTimer--;
+      if (m.punchTimer === PUNCH_HIT_AT) doPunchHit(m);
+      if (!m.alive) return;
+    } else if (inp.punchPressed && m.eatTimer === 0) {
+      m.punchTimer = PUNCH_LEN;
+      if (inp.up) m.punchDir = 'up';
+      else if (inp.down && (m.state !== 'ground' || m.onRoof)) m.punchDir = 'down';
+      else m.punchDir = 'side';
+      ev('punch');
+    }
+
+    const busy = m.eatTimer > 0 || (m.punchTimer > 0 && m.state !== 'air');
+    let mx = 0;
+    if (!busy) { if (inp.left) mx -= 1; if (inp.right) mx += 1; }
+    if (m.knockT > 0) m.knockT--;
+
+    if (m.state === 'ground') {
+      if (m.knockT > 0) { m.x += m.vx; m.vx *= 0.85; }
+      else { m.vx = mx * WALK; if (mx) m.facing = mx; m.x += m.vx; }
+      m.x = clamp(m.x, 8, W - 8);
+      if (m.onRoof) {
+        const b = m.onRoof;
+        if (!standing(b) || m.x < b.x - 1 || m.x > b.x + b.w + 1) fall(m);
+        else m.y = b.top;
+      } else m.y = GROUND;
+      if (m.state === 'ground' && !busy) {
+        if (inp.up) tryClimb(m);
+        else if (inp.down && m.onRoof) tryClimbDown(m);
+        if (m.state === 'ground' && inp.jumpPressed) {
+          m.vy = JUMP_V; m.state = 'air'; m.onRoof = null; ev('jump');
+        }
+      }
+    } else if (m.state === 'air') {
+      if (m.knockT > 0) m.x += m.vx;
+      else { m.vx = mx * WALK; if (mx) m.facing = mx; m.x += m.vx; }
+      m.x = clamp(m.x, 8, W - 8);
+      const prevY = m.y;
+      m.vy = Math.min(m.vy + GRAV, MAX_FALL);
+      m.y += m.vy;
+      let landed = false;
+      if (m.vy > 0) {
+        const b = roofLanding(m.x, prevY, m.y);
+        if (b) { m.y = b.top; m.onRoof = b; landed = true; }
+      }
+      if (!landed && m.y >= GROUND) { m.y = GROUND; m.onRoof = null; landed = true; }
+      if (landed) {
+        if (m.vy > 3) { ev('land'); world.shake = Math.max(world.shake, 1); }
+        m.state = 'ground'; m.vy = 0; m.knockT = 0;
+      } else if (!busy && inp.up && m.vy > -1.5) tryClimb(m);
+    } else if (m.state === 'climb') {
+      const b = m.climbB;
+      if (!standing(b)) { fall(m); return; }
+      m.climbMoving = false;
+      if (!busy) {
+        if (inp.jumpPressed) {
+          m.state = 'air'; m.climbB = null; m.vy = -3.2; m.vx = m.side * WALK * 1.4;
+          m.knockT = 14; m.facing = m.side; ev('jump');
+        } else if (mx === m.side) {
+          m.facing = m.side; m.vx = m.side * 0.5; fall(m);
+        } else if (inp.up) {
+          m.y -= CLIMB; m.climbMoving = true;
+          if (m.y <= b.top + 3) {
+            m.y = b.top; m.x = m.side < 0 ? b.x + 8 : b.x + b.w - 8;
+            m.state = 'ground'; m.onRoof = b; m.climbB = null;
+          }
+        } else if (inp.down) {
+          m.y += CLIMB; m.climbMoving = true;
+          if (m.y >= GROUND) { m.y = GROUND; m.state = 'ground'; m.climbB = null; }
+        }
+      }
+    }
+  }
+
+  function doPunchHit(m) {
+    const f = m.facing;
+    let rect;
+    if (m.punchDir === 'up') rect = { l: m.x - 9, r: m.x + 9, t: m.y - 52, b: m.y - 18 };
+    else if (m.punchDir === 'down') rect = { l: m.x - 9, r: m.x + 9, t: m.y - 10, b: m.y + 18 };
+    else rect = { l: Math.min(m.x, m.x + f * 24), r: Math.max(m.x, m.x + f * 24), t: m.y - 26, b: m.y - 6 };
+    let hitSomething = false;
+
+    // andre monstre
+    for (const o of world.players) {
+      if (!o || o === m || !o.alive || o.spawnInvuln > 0) continue;
+      if (!overlap(rect, hb(o))) continue;
+      if (hurtMonster(o, 4)) {
+        hitSomething = true;
+        spawnPart('fx_hit', o.x, o.y - 12, 2, 0.25);
+        if (!o.alive) continue; // skrumpede af slaget
+        o.state = 'air'; o.onRoof = null; o.climbB = null;
+        o.vx = (m.punchDir === 'side' ? f : Math.sign(o.x - m.x) || f) * 2.6;
+        o.vy = m.punchDir === 'down' ? 1 : -2.2; o.knockT = 16;
+      }
+    }
+    // soldater
+    for (let i = soldiers.length - 1; i >= 0; i--) {
+      const s = soldiers[i];
+      if (overlap(rect, { l: s.x - 5, r: s.x + 5, t: s.y - 12, b: s.y })) {
+        soldiers.splice(i, 1);
+        addScore(m, 100, s.x, s.y - 14);
+        spawnPart('fx_hit', s.x, s.y - 4, 2, 0.25);
+        heal(m, 3); hitSomething = true;
+      }
+    }
+    // kampvogne
+    for (let i = tanks.length - 1; i >= 0; i--) {
+      const k = tanks[i];
+      if (overlap(rect, { l: k.x - 14, r: k.x + 14, t: k.y - 14, b: k.y })) {
+        hitSomething = true; k.hp--; k.flash = 6;
+        spawnPart('fx_hit', k.x, k.y - 8, 2, 0.25);
+        if (k.hp <= 0) { tanks.splice(i, 1); explode(k.x, k.y - 4, false); addScore(m, 100, k.x, k.y - 20); }
+      }
+    }
+    // helikoptere
+    for (let i = helis.length - 1; i >= 0; i--) {
+      const h = helis[i];
+      if (overlap(rect, { l: h.x - 15, r: h.x + 15, t: h.y - 16, b: h.y })) {
+        hitSomething = true; h.hp--; h.flash = 6;
+        spawnPart('fx_hit', h.x, h.y - 8, 2, 0.25);
+        if (h.hp <= 0) { h.dead = true; h.vy = 0; addScore(m, 100, h.x, h.y - 20); ev('explode'); spawnPart('fx_explosion', h.x, h.y + 4, 5, 0.25); }
+      }
+    }
+    // byfolk på gaden: spis
+    for (let i = civs.length - 1; i >= 0; i--) {
+      const c = civs[i];
+      if (overlap(rect, { l: c.x - 4, r: c.x + 4, t: c.y - 10, b: c.y })) {
+        civs.splice(i, 1);
+        eatEffect(m, 'civ', c.x, c.y - 10);
+        hitSomething = true;
+        break;
+      }
+    }
+    if (!m.alive) return;
+
+    // bygningsfelter: første ikke-hul i slagets retning
+    const pts = [];
+    if (m.punchDir === 'side') {
+      for (let d = 2; d <= 26; d += 3) pts.push([m.x + f * d, m.y - 16]);
+    } else {
+      const sx = m.state === 'climb' ? m.x + f * 9 : m.x;
+      if (m.punchDir === 'up') for (let d = 22; d <= 50; d += 3) pts.push([sx, m.y - d]);
+      else for (let d = (m.state === 'climb' ? -8 : 1); d <= 20; d += 3) pts.push([sx, m.y + d]);
+    }
+    for (const [px, py] of pts) {
+      const hit = tileAt(px, py);
+      if (!hit || hit.tile.hole) continue;
+      hitTile(m, hit);
+      hitSomething = true;
+      break;
+    }
+    if (hitSomething) world.shake = Math.max(world.shake, 0.8);
+  }
+
+  function hitTile(m, hit) {
+    const { b, r, c, tile } = hit;
+    b.lastHitBy = m.slot;
+    const tx = b.x + c * T + 8, ty = b.top + r * T + 8;
+    if (tile.kind === 'window' && tile.broken && tile.content) {
+      const what = tile.content;
+      tile.content = null;
+      if (what === 'bomb') {
+        eatEffect(m, 'bomb', tx, ty);
+        makeHole(b, tile);
+      } else eatEffect(m, what, tx, ty);
+      return;
+    }
+    if (tile.kind === 'window' && !tile.broken) {
+      tile.broken = true; tile.hp = 1; tile.lit = false;
+      ev('smash');
+      addScore(m, 50, tx, ty - 6);
+      spawnPart('fx_hit', tx, ty + 6, 2, 0.25);
+      return;
+    }
+    tile.hp--;
+    spawnPart('fx_hit', tx, ty + 6, 2, 0.25);
+    if (tile.hp <= 0) {
+      ev('crumble');
+      spawnPart('fx_dust', tx, ty + 8, 4, 0.2, 0, 0.3);
+      makeHole(b, tile);
+    }
+  }
+
+  function eatEffect(m, what, x, y) {
+    m.eatTimer = 18; m.punchTimer = 0;
+    switch (what) {
+      case 'civ': heal(m, 12); addScore(m, 200, x, y - 6); ev('eat'); break;
+      case 'soldier': heal(m, 8); addScore(m, 100, x, y - 6); ev('eat'); break;
+      case 'food': heal(m, 20); addScore(m, 100, x, y - 6); ev('eat'); break;
+      case 'star': addScore(m, 1000, x, y - 6); ev('star'); break;
+      case 'battery': m.health = 100; addScore(m, 100, x, y - 6); floatText('FULD ENERGI!', x, y - 16, '#7dff7d'); ev('eat'); break;
+      case 'bomb':
+        m.eatTimer = 0;
+        ev('yuck');
+        explode(x, y + 8, false);
+        hurtMonster(m, 20, true);
+        floatText('BUH!', x, y - 10, '#ff6b6b');
+        break;
+    }
+  }
+
+  // ---------------- fjender ----------------
+  function liveBuildingsLeft() { return buildings.some((b) => b.state === 'standing'); }
+
+  function spawnSoldier() {
+    const fromLeft = rng() < 0.5;
+    soldiers.push({
+      x: fromLeft ? -8 : W + 8, y: GROUND, vx: (fromLeft ? 1 : -1) * (0.35 + rng() * 0.2),
+      face: fromLeft ? 1 : -1, keep: 50 + rng() * 70, state: 'walk',
+      fireT: Math.floor(diff.soldierFire * (0.6 + rng() * 0.6)), shootAnim: 0, animT: 0, leaving: false,
+    });
+  }
+  function spawnTank() {
+    const fromLeft = rng() < 0.5;
+    tanks.push({
+      x: fromLeft ? -16 : W + 16, y: GROUND, vx: (fromLeft ? 1 : -1) * 0.3, face: fromLeft ? 1 : -1,
+      keep: 90 + rng() * 60, hp: 3, fireT: Math.floor(diff.tankFire * 0.7), animT: 0, flash: 0,
+    });
+  }
+  function spawnHeli() {
+    const fromLeft = rng() < 0.5;
+    helis.push({
+      x: fromLeft ? -20 : W + 20, y: 50 + rng() * 30, face: fromLeft ? 1 : -1,
+      hp: 2, fireT: Math.floor(diff.heliFire * 0.8), animT: 0, flash: 0, dead: false, vy: 0,
+      offs: (rng() < 0.5 ? -1 : 1) * (50 + rng() * 30),
+    });
+  }
+  function spawnCiv(x) {
+    if (civs.length >= 8) return;
+    civs.push({ x, y: GROUND, vx: (rng() < 0.5 ? -1 : 1) * (0.5 + rng() * 0.3), animT: 0 });
+  }
+
+  function fireAt(kind, sx, sy, tx, ty, speed, dmg) {
+    let dx = tx - sx, dy = ty - sy;
+    const d = Math.hypot(dx, dy) || 1;
+    let ang = Math.atan2(dy, dx) + (rng() - 0.5) * 2 * diff.aimJitter;
+    shots.push({ kind, x: sx, y: sy, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, g: 0, dmg, life: 400 });
+    void d;
+    ev('shoot');
+  }
+
+  function fireShell(sx, sy, tx, ty) {
+    const g = 0.05;
+    const dx = tx - sx, dy = ty - sy;
+    const t = clamp(Math.abs(dx) / 1.6, 25, 110);
+    const vx = dx / t, vy = (dy - 0.5 * g * t * t) / t;
+    shots.push({ kind: 'shell', x: sx, y: sy, vx, vy: Math.max(vy, -5), g, dmg: 6, life: 400 });
+    ev('shoot');
+  }
+
+  function explode(x, y, hurts = true, dmg = 6, radius = 16) {
+    ev('explode');
+    world.shake = Math.max(world.shake, 2);
+    spawnPart('fx_explosion', x, y + 12, 5, 0.25);
+    if (!hurts) return;
+    for (const m of monsters()) {
+      if (Math.abs(m.x - x) < radius + HB_HALF && y > m.y - HB_H - radius && y < m.y + radius) hurtMonster(m, dmg);
+    }
+  }
+
+  function updateEnemies() {
+    const spawning = liveBuildingsLeft();
+    if (spawning) {
+      if (--timers.soldier <= 0) {
+        timers.soldier = Math.floor(diff.soldierEvery * (0.7 + rng() * 0.6));
+        if (soldiers.length < diff.soldierMax) spawnSoldier();
+      }
+      if (diff.tankMax > 0 && --timers.tank <= 0) {
+        timers.tank = Math.floor(diff.tankEvery * (0.7 + rng() * 0.6));
+        if (tanks.length < diff.tankMax) spawnTank();
+      }
+      if (diff.heliMax > 0 && --timers.heli <= 0) {
+        timers.heli = Math.floor(diff.heliEvery * (0.7 + rng() * 0.6));
+        if (helis.filter((h) => !h.dead).length < diff.heliMax) spawnHeli();
+      }
+      if (--timers.winSpawn <= 0) { timers.winSpawn = 150 + Math.floor(rng() * 150); spawnWindowContent(); }
+      if (--timers.civ <= 0) {
+        timers.civ = 300 + Math.floor(rng() * 300);
+        const live = buildings.filter(standing);
+        if (live.length) { const b = live[Math.floor(rng() * live.length)]; spawnCiv(b.x + rng() * b.w); }
+      }
+    }
+
+    // soldater
+    for (let i = soldiers.length - 1; i >= 0; i--) {
+      const s = soldiers[i];
+      s.animT++;
+      if (s.shootAnim > 0) s.shootAnim--;
+      const tg = spawning ? nearestMonster(s.x, s.y) : null;
+      if (!tg) s.leaving = true;
+      if (s.leaving) {
+        s.state = 'walk'; s.vx = (s.x < W / 2 ? -1 : 1) * 0.6; s.face = Math.sign(s.vx);
+        s.x += s.vx;
+      } else {
+        const dx = tg.x - s.x, adx = Math.abs(dx);
+        s.face = Math.sign(dx) || s.face;
+        if (adx < 26) { s.state = 'walk'; s.vx = -s.face * 0.6; s.x += s.vx; }
+        else if (adx > s.keep + 40) { s.state = 'walk'; s.vx = s.face * 0.45; s.x += s.vx; }
+        else if (s.state === 'walk' && adx > s.keep) { s.vx = s.face * 0.45; s.x += s.vx; }
+        else {
+          s.state = 'aim';
+          if (--s.fireT <= 0) {
+            s.fireT = Math.floor(diff.soldierFire * (0.8 + rng() * 0.4));
+            s.shootAnim = 10;
+            fireAt('bullet', s.x + s.face * 4, s.y - 8, tg.x, tg.y - 14, diff.bulletSpeed, diff.bulletDmg);
+          }
+        }
+      }
+      if (s.x < -30 || s.x > W + 30) soldiers.splice(i, 1);
+    }
+
+    // kampvogne
+    for (let i = tanks.length - 1; i >= 0; i--) {
+      const k = tanks[i];
+      k.animT++; if (k.flash > 0) k.flash--;
+      const tg = spawning ? nearestMonster(k.x, k.y) : null;
+      if (!tg) { k.vx = (k.x < W / 2 ? -1 : 1) * 0.5; k.face = Math.sign(k.vx); k.x += k.vx; }
+      else {
+        const dx = tg.x - k.x, adx = Math.abs(dx);
+        k.face = Math.sign(dx) || k.face;
+        if (adx > k.keep + 20) { k.x += k.face * 0.3; }
+        else if (adx < k.keep - 40) { k.x -= k.face * 0.3; }
+        if (k.x > 8 && k.x < W - 8 && --k.fireT <= 0) {
+          k.fireT = Math.floor(diff.tankFire * (0.8 + rng() * 0.4));
+          fireShell(k.x + k.face * 12, k.y - 10, tg.x, tg.y - 12);
+        }
+      }
+      k.x = clamp(k.x, -40, W + 40);
+      if (!tg && (k.x <= -40 || k.x >= W + 40)) tanks.splice(i, 1);
+    }
+
+    // helikoptere
+    for (let i = helis.length - 1; i >= 0; i--) {
+      const h = helis[i];
+      h.animT++; if (h.flash > 0) h.flash--;
+      if (h.dead) {
+        h.vy = Math.min(h.vy + 0.15, 4); h.y += h.vy;
+        if (frame % 6 === 0) spawnPart('fx_dust', h.x, h.y, 4, 0.2, 0, -0.2);
+        if (h.y >= GROUND) { helis.splice(i, 1); explode(h.x, GROUND - 4, true, 8, 18); }
+        continue;
+      }
+      const tg = spawning ? nearestMonster(h.x, h.y) : null;
+      let tx, ty;
+      if (tg) { tx = clamp(tg.x + h.offs, 20, W - 20); ty = clamp(tg.y - 70, 46, 120); }
+      else { tx = h.x < W / 2 ? -60 : W + 60; ty = h.y; }
+      const dx = tx - h.x, dy = ty - h.y;
+      h.x += clamp(dx * 0.03, -0.9, 0.9);
+      h.y += clamp(dy * 0.03, -0.6, 0.6);
+      if (tg) {
+        h.face = Math.sign(tg.x - h.x) || h.face;
+        if (Math.abs(dx) < 40 && --h.fireT <= 0) {
+          h.fireT = Math.floor(diff.heliFire * (0.8 + rng() * 0.4));
+          fireAt('rocket', h.x + h.face * 10, h.y - 4, tg.x, tg.y - 14, 1.8, 6);
+        }
+        if (rng() < 0.003) h.offs = -h.offs;
+      } else if (h.x < -50 || h.x > W + 50) helis.splice(i, 1);
+    }
+
+    // byfolk
+    for (let i = civs.length - 1; i >= 0; i--) {
+      const c = civs[i];
+      c.animT++;
+      const m = nearestMonster(c.x, c.y, 90);
+      if (m) c.vx = (c.x < m.x ? -1 : 1) * Math.max(0.6, Math.abs(c.vx));
+      c.x += c.vx;
+      if (c.x < -12 || c.x > W + 12) civs.splice(i, 1);
+    }
+
+    // projektiler
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const p = shots[i];
+      p.x += p.vx; p.y += p.vy; p.vy += p.g;
+      let gone = --p.life <= 0 || p.x < -12 || p.x > W + 12 || p.y < -30 || p.y > H;
+      if (!gone && p.y >= GROUND) {
+        gone = true;
+        if (p.kind === 'shell' || p.kind === 'rocket') explode(p.x, GROUND - 2, true, p.dmg, 14);
+        else spawnPart('fx_dust', p.x, GROUND + 2, 4, 0.35);
+      }
+      if (!gone) {
+        for (const m of monsters()) {
+          const r = hb(m);
+          if (inRect(p.x, p.y, { l: r.l - 1, r: r.r + 1, t: r.t, b: r.b })) {
+            gone = true;
+            if (p.kind === 'bullet') { hurtMonster(m, p.dmg); spawnPart('fx_hit', p.x, p.y + 6, 2, 0.3); }
+            else explode(p.x, p.y, true, p.dmg, 12);
+            break;
+          }
+        }
+      }
+      if (gone) shots.splice(i, 1);
+    }
+  }
+
+  // ---------------- effekter ----------------
+  function spawnPart(key, x, y, frames, rate, vx = 0, vy = 0) {
+    if (parts.length > 200) return;
+    parts.push({ key, x, y, vx, vy, f: 0, frames, rate });
+  }
+  function floatText(text, x, y, color = '#fff') {
+    if (texts.length > 40) texts.shift();
+    texts.push({ text, x: clamp(x, 20, W - 20), y: clamp(y, 30, H - 10), life: 60, color });
+  }
+  function updateFx() {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.x += p.vx; p.y += p.vy; p.f += p.rate;
+      if (p.f >= p.frames) parts.splice(i, 1);
+    }
+    for (let i = texts.length - 1; i >= 0; i--) {
+      const t = texts[i];
+      t.y -= 0.4;
+      if (--t.life <= 0) texts.splice(i, 1);
+    }
+    world.shake = world.shake > 0.3 ? world.shake * 0.9 : 0;
+  }
+
+  // ---------------- API ----------------
+  const NO_INPUT = {};
+  function update(inputs) {
+    frame++;
+    for (let s = 0; s < 3; s++) {
+      const m = world.players[s];
+      if (m) updateMonster(m, (inputs && inputs[s]) || NO_INPUT);
+    }
+    updateBuildings();
+    updateEnemies();
+    updateFx();
+  }
+
+  function isComplete() { return completeT >= 90; }
+  function isGameOver() { return !world.players.some((p) => p && p.active); }
+
+  // ---------------- tegning ----------------
+  function draw(ctx) {
+    const sp = sprites;
+    ctx.fillStyle = SKIES[(level - 1) % SKIES.length];
+    ctx.fillRect(0, 0, W, H);
+    drawClouds(ctx, level);
+    sp.draw(ctx, 'bg_skyline', 0, W / 2, GROUND);
+
+    // bygninger
+    for (const b of buildings) {
+      if (b.state === 'rubble') continue;
+      const jx = b.state === 'collapsing' ? ((frame >> 1) % 2 ? 1 : -1) : 0;
+      const s = b.style;
+      for (let r = 0; r < b.rows; r++) {
+        const y = Math.round(b.top + r * T + b.sink);
+        if (y >= GROUND) continue;
+        for (let c = 0; c < b.cols; c++) {
+          const t = b.tiles[r][c];
+          const x = b.x + c * T + 8 + jx;
+          let key;
+          if (t.hole) key = `bld_${s}_hole`;
+          else if (t.kind === 'roof') key = c === 0 ? `bld_${s}_roof_l` : c === b.cols - 1 ? `bld_${s}_roof_r` : `bld_${s}_roof_m`;
+          else if (t.kind === 'wall') key = `bld_${s}_wall`;
+          else key = t.broken ? `bld_${s}_window_broken` : t.lit ? `bld_${s}_window_lit` : `bld_${s}_window`;
+          sp.draw(ctx, key, 0, x, y + T);
+          if (!t.hole && t.kind !== 'window' && t.hp < t.maxHp) sp.draw(ctx, `bld_${s}_crack`, 0, x, y + T);
+          if (!t.hole && t.content) {
+            const vis = t.content === 'civ' || t.content === 'soldier' || t.broken;
+            if (vis) {
+              if (t.content === 'civ') sp.draw(ctx, 'civ_window', (frame >> 4) + c, x, y + T - 1);
+              else if (t.content === 'soldier') sp.draw(ctx, 'soldier_shoot', 0, x, y + T - 1, { flip: nearestSide(x) < 0 });
+              else sp.draw(ctx, `item_${t.content}`, 0, x, y + T - 2);
+            }
+          }
+        }
+      }
+    }
+
+    // gade
+    for (let gx = 0; gx < W; gx += 16) sp.draw(ctx, 'ground', 0, gx + 8, H);
+    for (const b of buildings) {
+      if (b.state !== 'rubble') continue;
+      const n = Math.max(1, Math.ceil(b.w / 40));
+      for (let i = 0; i < n; i++) sp.draw(ctx, 'rubble', 0, Math.round(b.x + (b.w * (i + 0.5)) / n), GROUND + 3);
+    }
+
+    for (const c of civs) sp.draw(ctx, 'civ_walk', c.animT >> 3, Math.round(c.x), c.y, { flip: c.vx < 0 });
+    for (const s of soldiers) {
+      if (s.state === 'aim' && s.shootAnim > 0) sp.draw(ctx, 'soldier_shoot', 0, Math.round(s.x), s.y, { flip: s.face < 0 });
+      else sp.draw(ctx, 'soldier_walk', s.state === 'walk' ? s.animT >> 3 : 0, Math.round(s.x), s.y, { flip: s.face < 0 });
+    }
+    for (const k of tanks) sp.draw(ctx, 'tank', k.animT >> 3, Math.round(k.x), k.y, { flip: k.face < 0, alpha: k.flash > 0 && k.flash % 2 ? 0.5 : 1 });
+
+    // monstre
+    for (const m of world.players) {
+      if (!m || m.state === 'gone') continue;
+      if (m.state === 'mini' && (m.x < -20 || m.x > W + 20)) continue;
+      let key, fr = 0, flip = m.facing < 0;
+      const id = m.monster;
+      if (m.state === 'mini') { key = `mon_${id}_mini`; fr = m.animT >> 3; flip = ((m.animT >> 3) % 2) === 1; }
+      else if (m.hurtTimer > 0) key = `mon_${id}_hurt`;
+      else if (m.eatTimer > 0) { key = `mon_${id}_eat`; fr = m.animT >> 3; }
+      else if (m.punchTimer > 0) { key = `mon_${id}_punch`; fr = m.punchTimer > PUNCH_HIT_AT ? 0 : 1; }
+      else if (m.state === 'climb') { key = `mon_${id}_climb`; fr = m.climbMoving ? m.animT >> 3 : 0; }
+      else if (m.state === 'air') key = `mon_${id}_jump`;
+      else if (Math.abs(m.vx) > 0.1) { key = `mon_${id}_walk`; fr = m.animT >> 3; }
+      else { key = `mon_${id}_idle`; fr = m.animT >> 5; }
+      const alpha = m.spawnInvuln > 0 && ((m.animT >> 2) % 2) ? 0.35 : 1;
+      sp.draw(ctx, key, fr, Math.round(m.x), Math.round(m.y), { flip, alpha });
+    }
+
+    for (const h of helis) sp.draw(ctx, 'heli', h.animT >> 2, Math.round(h.x), Math.round(h.y), { flip: h.face < 0, alpha: h.flash > 0 && h.flash % 2 ? 0.5 : 1 });
+    for (const p of shots) {
+      const key = p.kind === 'shell' ? 'shell' : p.kind === 'rocket' ? 'rocket' : 'bullet';
+      sp.draw(ctx, key, 0, Math.round(p.x), Math.round(p.y + (key === 'bullet' ? 1 : 2)), { flip: p.vx < 0 });
+    }
+    for (const p of parts) sp.draw(ctx, p.key, Math.min(p.frames - 1, Math.floor(p.f)), Math.round(p.x), Math.round(p.y));
+    for (const t of texts) drawText(ctx, t.text, Math.round(t.x), Math.round(t.y), { color: t.color, align: 'center' });
+  }
+
+  function nearestSide(x) {
+    const m = nearestMonster(x, 100);
+    return m ? Math.sign(m.x - x) || 1 : 1;
+  }
+
+  return world;
+}
