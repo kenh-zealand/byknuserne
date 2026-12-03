@@ -231,6 +231,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
 
   const soldiers = [], tanks = [], helis = [], civs = [], shots = [], parts = [], texts = [];
   const flyers = [];
+  const flats = [];   // masede folk på fortovet (forsvinder efter lidt tid)
   const cars = [];     // politibiler   // byfolk, der er slået op i luften (lander og løber væk)
   const timers = {
     soldier: 240, tank: 600, heli: 900, winSpawn: 200, civ: 360, police: 420,
@@ -325,6 +326,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       civs.splice(i, 1);
       if (c.cat) { flingCat(m, c.x, c.y - 8); continue; }   // katten springer væk i sidste øjeblik
       heal(m, 6); addScore(m, 250, c.x, c.y - 14); squashed++;
+      flats.push({ x: c.x, t: 150 });
     }
     for (let i = soldiers.length - 1; i >= 0; i--) {
       const s = soldiers[i];
@@ -356,7 +358,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   function shrink(m) {
     m.state = 'mini'; m.onRoof = null; m.climbB = null;
     m.lives = Math.max(0, m.lives - 1);
-    m.punchTimer = 0; m.eatTimer = 0; m.stompT = 0; m.hurtTimer = 0; m.knockT = 0;
+    m.punchTimer = 0; m.eatTimer = 0; m.stompT = 0; m.hurtTimer = 0; m.knockT = 0; m.eatWho = null; m.stompVictim = null;
     m.vx = m.x < W / 2 ? -1.4 : 1.4; m.vy = -3.5;
     m.respawnT = RESPAWN_FRAMES;
     m.health = 0;
@@ -575,12 +577,14 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     }
 
     if (m.eatTimer > 0) m.eatTimer--;
+    if (m.eatWho && --m.eatWho.t <= 0) m.eatWho = null;
     if (m.stompT > 0 && --m.stompT === STOMP_HIT) {
       // foden rammer jorden
       world.shake = Math.max(world.shake, 2.5);
       spawnPart('fx_dust', m.x + m.facing * 8, m.y, 4, 0.3);
       ev('land'); ev('splat');
-      floatText('SPLAT!', m.x + m.facing * 8, m.y - 36, '#ffb347');
+      floatText('SPLAT!', m.x + m.facing * 8, m.y - 48, '#ffb347');
+      if (m.stompVictim) { flats.push({ x: m.stompVictim.x, t: 150 }); m.stompVictim = null; }
     }
     const punchReady = m.punchTimer <= m.st.punchReady;  // VOLT kan slå igen lidt før slaget er færdigt
     if (m.punchTimer > 0) {
@@ -803,32 +807,40 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   /** Monsteret har fat i en person: æd, tramp eller slå – tilfældigt.
    *  Æde giver mest energi, tramp og slag giver flere point. Tramp kræver fast grund under fødderne. */
   function grabPerson(m, x, y, bonus = 0, street = false) {
-    if (bonus) addScore(m, bonus, x, y - 16);
+    // på gaden står teksterne over monsterets hoved, så man kan se, hvad der sker med personen
+    const ty = street ? Math.min(y, m.y - 30) : y;
+    if (bonus) addScore(m, bonus, x, ty - 16);
     let act;
     if (street && m.state === 'ground') {
-      // folk på gaden bliver oftest sparket eller trampet: spark 40%, tramp 40%, æd 20%
+      // folk på gaden: spark 40%, æd 35%, tramp 25%
       const p = rng();
-      act = p < 0.4 ? 'kick' : p < 0.8 ? 'stomp' : 'eat';
+      act = p < 0.4 ? 'kick' : p < 0.75 ? 'eat' : 'stomp';
     } else {
       const acts = m.state === 'ground' ? ['eat', 'stomp', 'fling'] : ['eat', 'fling'];
       act = acts[Math.floor(rng() * acts.length)];
     }
-    if (act === 'eat') { eatEffect(m, 'civ', x, y); return; }
+    if (act === 'eat') {
+      eatEffect(m, 'civ', x, ty);
+      m.eatWho = { t: 18 };                       // personen ses i monsterets mund, mens den ædes
+      floatText(['GUFF!', 'NAM!', 'SLURP!'][Math.floor(rng() * 3)], x, ty - 18, '#7dff7d');
+      return;
+    }
     m.punchTimer = 0;
     if (act === 'stomp') {
       m.stompT = STOMP_LEN; m.vx = 0;
-      heal(m, 6); addScore(m, 250, x, y - 6);
+      m.stompVictim = { x: m.x + (m.facing || 1) * 9 };   // personen står under foden, til den bliver mast
+      heal(m, 6); addScore(m, 250, x, ty - 6);
       return;
     }
     // slå personen op i luften – eller spark den langt hen ad gaden
     const dir = m.facing || 1;
     const kick = act === 'kick';
     flyers.push(kick
-      ? { x, y, vx: dir * (3.2 + rng() * 1.2), vy: -2 - rng() * 0.8, t: 0 }
+      ? { x, y, vx: dir * (2.3 + rng() * 0.9), vy: -3.4 - rng() * 0.8, t: 0 }
       : { x, y, vx: dir * (2 + rng() * 1.2), vy: -3.2 - rng() * 1.3, t: 0 });
-    heal(m, 3); addScore(m, 300, x, y - 6);
+    heal(m, 3); addScore(m, 300, x, ty - 6);
     spawnPart('fx_hit', x, y + 4, 2, 0.25);
-    floatText(kick ? 'SPARK!' : 'POW!', x, y - 16, kick ? '#7dd3ff' : '#ff6bd6');
+    floatText(kick ? 'SPARK!' : 'POW!', x, ty - 16, kick ? '#7dd3ff' : '#ff6bd6');
     ev('punch');
   }
 
@@ -1137,6 +1149,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     texts.push({ text, x: clamp(x, 20, W - 20), y: clamp(y, 30, H - 10), life: 60, color });
   }
   function updateFx() {
+    for (let i = flats.length - 1; i >= 0; i--) if (--flats[i].t <= 0) flats.splice(i, 1);
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i];
       p.x += p.vx; p.y += p.vy; p.f += p.rate;
@@ -1222,6 +1235,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       for (let i = 0; i < n; i++) sp.draw(ctx, 'rubble', 0, Math.round(b.x + (b.w * (i + 0.5)) / n), GROUND + 3);
     }
 
+    for (const f of flats) if (f.t > 30 || (f.t >> 2) % 2) sp.draw(ctx, 'civ_flat', 0, Math.round(f.x), GROUND + 1);
     for (const c of civs) sp.draw(ctx, c.cat ? 'win_cat' : 'civ_walk', c.animT >> 3, Math.round(c.x), c.y, { flip: c.vx < 0 });
     for (const f of flyers) sp.draw(ctx, f.cat ? 'win_cat' : 'civ_walk', 0, Math.round(f.x), Math.round(f.y) + 5, { flip: ((f.t >> 2) & 1) === 1 }); // snurrer
     for (const c of cars) sp.draw(ctx, 'police_car', c.animT >> 3, Math.round(c.x), c.y, { flip: c.face < 0, alpha: c.flash > 0 && c.flash % 2 ? 0.5 : 1 });
@@ -1256,7 +1270,14 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       else if (Math.abs(m.vx) > 0.1) { key = `mon_${id}_walk`; fr = m.animT >> 3; }
       else { key = `mon_${id}_idle`; fr = m.animT >> 5; }
       const alpha = m.spawnInvuln > 0 && ((m.animT >> 2) % 2) ? 0.35 : 1;
+      // personen under foden sprætter, til foden rammer
+      if (m.stompVictim && m.stompT > STOMP_HIT) sp.draw(ctx, 'civ_walk', frame >> 2, Math.round(m.stompVictim.x), GROUND, { flip: ((frame >> 3) & 1) === 1 });
       sp.draw(ctx, key, fr, Math.round(m.x), Math.round(m.y) + dy, { flip, alpha });
+      // personen, der bliver ædt, sprætter i munden og forsvinder ind
+      if (m.eatWho && m.state !== 'mini') {
+        const k = m.eatWho.t;
+        sp.draw(ctx, 'civ_walk', frame >> 2, Math.round(m.x + (m.facing || 1) * (6 + k / 3)), Math.round(m.y - 20 + (18 - k) / 4), { flip: m.facing > 0, alpha: Math.min(1, k / 8) });
+      }
     }
 
     for (const h of helis) sp.draw(ctx, 'heli', h.animT >> 2, Math.round(h.x), Math.round(h.y), { flip: h.face < 0, alpha: h.flash > 0 && h.flash % 2 ? 0.5 : 1 });

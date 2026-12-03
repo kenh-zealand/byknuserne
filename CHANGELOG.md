@@ -9,6 +9,16 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.8.1 – 2026-12-03
+
+### Ændret
+- Folk på gaden: **spark 40%, æd 35%, tramp 25%** (før: spark 40%, tramp 40%, æd 20%).
+- Man kan nu **se**, hvad der sker med personen:
+  - **Æd**: personen spræller i monsterets mund, før den forsvinder (GUFF!/NAM!/SLURP!).
+  - **Tramp**: personen står og spræller under foden, til den bliver mast – og ligger så fladt på fortovet et stykke tid. Det gælder også, når man hopper ned på folk.
+  - **Spark**: personen flyver i en højere og langsommere bue, så den ikke bare forsvinder ud af billedet.
+- Point og tekster for folk på gaden vises over monsterets hoved i stedet for oven i personen.
+
 ## 1.8.0 – 2026-12-03
 
 ### Tilføjet

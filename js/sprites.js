@@ -871,6 +871,12 @@ const SMALL = {
       'rrrrr...',
     ],
   ],
+  // mast person efter et tramp (ligger fladt på fortovet)
+  civ_flat: [[
+    '..r....r..',
+    'oossccccbk',
+    '.rcBcccbk.',
+  ]],
   civ_walk: [
     [
       '.oo.',
