@@ -9,6 +9,14 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.2.0 – 2026-12-03
+
+### Tilføjet
+- Når et monster får fat i en person (i et vindue eller på gaden), gør det tilfældigt én af tre ting:
+  - **Æder** personen: +12 energi, 200 point (som før).
+  - **Tramper**: et lille hop og et brag med støv og rystelse – +6 energi, 250 point. Kun med fast grund under fødderne.
+  - **Slår** personen op i luften (POW!): personen snurrer gennem luften, lander og løber væk – +3 energi, 300 point.
+
 ## 1.1.1 – 2026-12-03
 
 ### Rettet

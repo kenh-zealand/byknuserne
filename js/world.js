@@ -12,7 +12,8 @@ const GRAV = 0.22, MAX_FALL = 6, JUMP_V = -5.0, WALK = 1.15, CLIMB = 0.85;
 const HB_HALF = 7, HB_H = 26;                 // monster-hitbox (bund-midte)
 // Faldskade: fald under SAFE_FALL px er gratis; derover koster hver pixel FALL_DMG energi (højst FALL_MAX).
 const SAFE_FALL = 64, FALL_DMG = 0.3, FALL_MAX = 35;
-const PUNCH_LEN = 16, PUNCH_HIT_AT = 12;      // slaget rammer, når timeren passerer 12
+const PUNCH_LEN = 16, PUNCH_HIT_AT = 12;
+const STOMP_LEN = 18, STOMP_HIT = 9;           // tramp: løft foden i 9 frames, så BANG      // slaget rammer, når timeren passerer 12
 const COLLAPSE_AT = 0.55;                     // andel huller før bygningen vælter
 const RESPAWN_FRAMES = 180;                   // 3 s
 const SPAWN_INVULN = 150;                     // 2,5 s blink efter genopståen
@@ -166,6 +167,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   const buildings = buildCity(level, cityRng);
 
   const soldiers = [], tanks = [], helis = [], civs = [], shots = [], parts = [], texts = [];
+  const flyers = [];   // byfolk, der er slået op i luften (lander og løber væk)
   const timers = {
     soldier: 240, tank: 600, heli: 900, winSpawn: 200, civ: 360,
   };
@@ -192,7 +194,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       lives: lives == null ? 3 : lives, active: true,
       x: START_X[slot] ?? 192, y: GROUND, vx: 0, vy: 0, facing: slot === 2 ? -1 : 1,
       state: 'ground', onRoof: null, climbB: null, side: 0, climbMoving: false,
-      punchTimer: 0, punchDir: 'side', eatTimer: 0, hurtTimer: 0, invuln: 0, spawnInvuln: 0,
+      punchTimer: 0, punchDir: 'side', eatTimer: 0, stompT: 0, hurtTimer: 0, invuln: 0, spawnInvuln: 0,
       knockT: 0, respawnT: 0, animT: 0, fallTop: null,
       st: statsFor(id),                                    // monsterets styrker/svagheder (monsters.js)
       get alive() { return this.state === 'ground' || this.state === 'air' || this.state === 'climb'; },
@@ -265,7 +267,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   function shrink(m) {
     m.state = 'mini'; m.onRoof = null; m.climbB = null;
     m.lives = Math.max(0, m.lives - 1);
-    m.punchTimer = 0; m.eatTimer = 0; m.hurtTimer = 0; m.knockT = 0;
+    m.punchTimer = 0; m.eatTimer = 0; m.stompT = 0; m.hurtTimer = 0; m.knockT = 0;
     m.vx = m.x < W / 2 ? -1.4 : 1.4; m.vy = -3.5;
     m.respawnT = RESPAWN_FRAMES;
     m.health = 0;
@@ -463,13 +465,20 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     }
 
     if (m.eatTimer > 0) m.eatTimer--;
+    if (m.stompT > 0 && --m.stompT === STOMP_HIT) {
+      // foden rammer jorden
+      world.shake = Math.max(world.shake, 2.5);
+      spawnPart('fx_dust', m.x + m.facing * 8, m.y, 4, 0.3);
+      ev('land');
+      floatText('TRAMP!', m.x + m.facing * 8, m.y - 36, '#ffb347');
+    }
     const punchReady = m.punchTimer <= m.st.punchReady;  // VOLT kan slå igen lidt før slaget er færdigt
     if (m.punchTimer > 0) {
       m.punchTimer--;
       if (m.punchTimer === PUNCH_HIT_AT) doPunchHit(m);
       if (!m.alive) return;
     }
-    if (punchReady && inp.punchPressed && m.eatTimer === 0) {
+    if (punchReady && inp.punchPressed && m.eatTimer === 0 && m.stompT === 0) {
       m.punchTimer = PUNCH_LEN;
       if (inp.up) m.punchDir = 'up';
       else if (inp.down && (m.state !== 'ground' || m.onRoof)) m.punchDir = 'down';
@@ -477,7 +486,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       ev('punch');
     }
 
-    const busy = m.eatTimer > 0 || (m.punchTimer > 0 && m.state !== 'air');
+    const busy = m.eatTimer > 0 || m.stompT > 0 || (m.punchTimer > 0 && m.state !== 'air');
     let mx = 0;
     if (!busy) { if (inp.left) mx -= 1; if (inp.right) mx += 1; }
     if (m.knockT > 0) m.knockT--;
@@ -601,7 +610,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       const c = civs[i];
       if (overlap(rect, { l: c.x - 4, r: c.x + 4, t: c.y - 10, b: c.y })) {
         civs.splice(i, 1);
-        eatEffect(m, 'civ', c.x, c.y - 10);
+        grabPerson(m, c.x, c.y - 10);
         hitSomething = true;
         break;
       }
@@ -637,7 +646,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       if (what === 'bomb') {
         eatEffect(m, 'bomb', tx, ty);
         makeHole(b, tile);
-      } else eatEffect(m, what, tx, ty);
+      } else if (what === 'civ') grabPerson(m, tx, ty);
+      else eatEffect(m, what, tx, ty);
       return;
     }
     if (tile.kind === 'window' && !tile.broken) {
@@ -653,6 +663,43 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       ev('crumble');
       spawnPart('fx_dust', tx, ty + 8, 4, 0.2, 0, 0.3);
       makeHole(b, tile);
+    }
+  }
+
+  /** Monsteret har fat i en person: æd, tramp eller slå – tilfældigt.
+   *  Æde giver mest energi, tramp og slag giver flere point. Tramp kræver fast grund under fødderne. */
+  function grabPerson(m, x, y) {
+    const acts = m.state === 'ground' ? ['eat', 'stomp', 'fling'] : ['eat', 'fling'];
+    const act = acts[Math.floor(rng() * acts.length)];
+    if (act === 'eat') { eatEffect(m, 'civ', x, y); return; }
+    m.punchTimer = 0;
+    if (act === 'stomp') {
+      m.stompT = STOMP_LEN; m.vx = 0;
+      heal(m, 6); addScore(m, 250, x, y - 6);
+      return;
+    }
+    // slå personen op i luften
+    const dir = m.facing || 1;
+    flyers.push({ x, y, vx: dir * (2 + rng() * 1.2), vy: -3.2 - rng() * 1.3, t: 0 });
+    heal(m, 3); addScore(m, 300, x, y - 6);
+    spawnPart('fx_hit', x, y + 4, 2, 0.25);
+    floatText('POW!', x, y - 16, '#ff6bd6');
+    ev('punch');
+  }
+
+  function updateFlyers() {
+    for (let i = flyers.length - 1; i >= 0; i--) {
+      const f = flyers[i];
+      f.t++; f.x += f.vx; f.y += f.vy; f.vy = Math.min(f.vy + 0.15, 5);
+      if (f.x < -12 || f.x > W + 12) { flyers.splice(i, 1); continue; }
+      const roof = f.vy > 0 ? roofLanding(f.x, f.y - f.vy, f.y) : null;
+      if (roof || f.y >= GROUND) {
+        // lander på numsen og løber væk
+        const y = roof ? roof.top : GROUND;
+        spawnPart('fx_dust', f.x, y + 2, 4, 0.35);
+        if (!roof && civs.length < 8) civs.push({ x: f.x, y: GROUND, vx: Math.sign(f.vx) * 0.9, animT: 0 });
+        flyers.splice(i, 1);
+      }
     }
   }
 
@@ -840,6 +887,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       c.x += c.vx;
       if (c.x < -12 || c.x > W + 12) civs.splice(i, 1);
     }
+    updateFlyers();
 
     // projektiler
     for (let i = shots.length - 1; i >= 0; i--) {
@@ -952,6 +1000,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     }
 
     for (const c of civs) sp.draw(ctx, 'civ_walk', c.animT >> 3, Math.round(c.x), c.y, { flip: c.vx < 0 });
+    for (const f of flyers) sp.draw(ctx, 'civ_walk', 0, Math.round(f.x), Math.round(f.y) + 5, { flip: ((f.t >> 2) & 1) === 1 }); // snurrer
     for (const s of soldiers) {
       if (s.state === 'aim' && s.shootAnim > 0) sp.draw(ctx, 'soldier_shoot', 0, Math.round(s.x), s.y, { flip: s.face < 0 });
       else sp.draw(ctx, 'soldier_walk', s.state === 'walk' ? s.animT >> 3 : 0, Math.round(s.x), s.y, { flip: s.face < 0 });
@@ -967,6 +1016,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       if (m.state === 'mini') { key = `mon_${id}_mini`; fr = m.animT >> 3; flip = ((m.animT >> 3) % 2) === 1; }
       else if (m.hurtTimer > 0) key = `mon_${id}_hurt`;
       else if (m.eatTimer > 0) { key = `mon_${id}_eat`; fr = m.animT >> 3; }
+      else if (m.stompT > STOMP_HIT) { key = `mon_${id}_jump`; dy = -Math.round((STOMP_LEN - m.stompT) * 0.6); }
+      else if (m.stompT > 0) { key = `mon_${id}_idle`; }
       else if (m.punchTimer > 0) {
         // slag op/ned har egne sprites (32x40); *_down-lærredet rækker 8 px under fødderne
         const dir = m.punchDir === 'up' || m.punchDir === 'down' ? m.punchDir : '';
@@ -996,5 +1047,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     return m ? Math.sign(m.x - x) || 1 : 1;
   }
 
+  // Testkroge (bruges kun af automatiske tests)
+  world.__debugCiv = (x) => civs.push({ x, y: GROUND, vx: 0.01, animT: 0 });
+  world.__flyers = () => flyers;
   return world;
 }

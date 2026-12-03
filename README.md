@@ -35,6 +35,8 @@ Vil du også kunne spille over nettet, så start i stedet med `node server.js` (
 | SLIMO   | klatrer hurtigt, ingen faldskade | 15% mere skade |
 | VOLT    | slår og løber hurtigere | mister energi hurtigere |
 
+Får et monster fat i en person, æder, tramper eller slår det tilfældigt: at æde giver mest energi, at trampe eller slå giver flere point.
+
 Falder man fra mere end ca. 64 px (fx ned fra et tag), giver det faldskade. Værdierne står i `js/monsters.js`.
 - **Enter**: start / bekræft
 - **Escape**: pause. I pausen kan man vælge **Fortsæt** eller **Afslut til menuen**.
