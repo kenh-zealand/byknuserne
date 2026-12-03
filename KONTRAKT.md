@@ -111,7 +111,7 @@ export function createInput(): { poll(): InputState[3] }
 // audio.js – WebAudio-syntetiseret chiptune, ingen lydfiler
 export function createAudio(): { unlock(), sfx(name), music(on: boolean), setMuted(b) }
 // Lydnavne (world.events bruger præcis disse): punch, smash, crumble, collapse, eat, yuck, hurt,
-//   shoot, explode, jump, land, join, shrink, levelup, gameover, select, star, splat, siren, scream, whistle, cannon, pistol
+//   shoot, explode, jump, land, join, shrink, levelup, gameover, select, star, splat, siren, scream, whistle, cannon, pistol, crunch, zap
 ```
 main.js: skalering af canvas, fast-tidsskridts-løkke, tilstande: TITEL → MONSTERVALG (spillere trykker Slå for at
 tilslutte og vælger monster med venstre/højre) → SPIL → BY KLARET (mellemskærm "DAG n – <BY>") → SPIL ... → GAME OVER (point).

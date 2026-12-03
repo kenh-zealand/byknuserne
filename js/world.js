@@ -13,6 +13,7 @@ const HB_HALF = 7, HB_H = 26;                 // monster-hitbox (bund-midte)
 // Faldskade: fald under SAFE_FALL px er gratis; derover koster hver pixel FALL_DMG energi (højst FALL_MAX).
 const DYN_CHANCE = 0.3, DYN_FIRE = 1.6, DYN_DMG = 7; // dynamitsoldater: andel, kasteinterval (× soldat), skade
 const COP_FIRE = 2.5;     // betjentes skudinterval (× soldat): halvt så tit som før (1,25)
+const SHOCK_LEN = 50, SHOCK_STUN = 30; // stød fra fjernsyn: varighed og hvor længe man er lammet (frames)
 const SAFE_FALL = 64, FALL_DMG = 0.3, FALL_MAX = 35;
 const PUNCH_LEN = 16, PUNCH_HIT_AT = 12;
 // sjove ting i vinduerne (sprite pr. indhold)
@@ -242,6 +243,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   const soldiers = [], tanks = [], helis = [], civs = [], shots = [], parts = [], texts = [];
   const flyers = [];
   const flats = [];
+  const smokes = [];
+  const puffs = [];   // røgskyer, der stiger op  // røgsøjler (fra fjernsyn)
   const booms = [];   // store eksplosioner (billedstribe)   // masede folk på fortovet (forsvinder efter lidt tid)
   const cars = [];     // politibiler   // byfolk, der er slået op i luften (lander og løber væk)
   const timers = {
@@ -370,7 +373,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   function shrink(m) {
     m.state = 'mini'; m.onRoof = null; m.climbB = null;
     m.lives = Math.max(0, m.lives - 1);
-    m.punchTimer = 0; m.eatTimer = 0; m.stompT = 0; m.hurtTimer = 0; m.knockT = 0; m.eatWho = null; m.stompVictim = null;
+    m.punchTimer = 0; m.eatTimer = 0; m.stompT = 0; m.hurtTimer = 0; m.knockT = 0; m.eatWho = null; m.stompVictim = null; m.shockT = 0;
     m.vx = m.x < W / 2 ? -1.4 : 1.4; m.vy = -3.5;
     m.respawnT = RESPAWN_FRAMES;
     m.health = 0;
@@ -604,7 +607,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       if (m.punchTimer === PUNCH_HIT_AT) doPunchHit(m);
       if (!m.alive) return;
     }
-    if (punchReady && inp.punchPressed && m.eatTimer === 0 && m.stompT === 0) {
+    if (punchReady && inp.punchPressed && m.eatTimer === 0 && m.stompT === 0 && !(m.shockT > SHOCK_LEN - SHOCK_STUN)) {
       m.punchTimer = PUNCH_LEN;
       if (inp.up) m.punchDir = 'up';
       else if (inp.down && (m.state !== 'ground' || m.onRoof)) m.punchDir = 'down';
@@ -612,7 +615,9 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       ev('punch');
     }
 
-    const busy = m.eatTimer > 0 || m.stompT > 0 || (m.punchTimer > 0 && m.state !== 'air');
+    if (m.shockT > 0) m.shockT--;
+    const stunned = m.shockT > SHOCK_LEN - SHOCK_STUN;
+    const busy = stunned || m.eatTimer > 0 || m.stompT > 0 || (m.punchTimer > 0 && m.state !== 'air');
     let mx = 0;
     if (!busy) { if (inp.left) mx -= 1; if (inp.right) mx += 1; }
     if (m.knockT > 0) m.knockT--;
@@ -771,6 +776,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     for (const [px, py] of pts) {
       const hit = tileAt(px, py);
       if (!hit || hit.tile.hole) continue;
+      // klatrer man, rammer slaget ind mod muren det hus, man hænger på – ikke et hus bagved
+      if (m.state === 'climb' && m.punchDir === 'side' && m.facing === -m.side && hit.b !== m.climbB) continue;
       hitTile(m, hit);
       hitSomething = true;
       break;
@@ -798,7 +805,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
         addScore(m, 200, tx, ty - 6);
         floatText('BZZT!', tx, ty - 16, '#aedcf3');
         spawnPart('fx_hit', tx, ty + 4, 2, 0.25);
-        hurtMonster(m, 4);
+        electrocute(m, tx, ty);
       } else eatEffect(m, what, tx, ty);
       return;
     }
@@ -859,6 +866,23 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     ev('punch');
   }
 
+  /** Fjernsynet giver stød: lyn om monsteret, røg fra vinduet, kort lammelse – og man falder ned af muren. */
+  function electrocute(m, tx, ty) {
+    hurtMonster(m, 4, true);
+    ev('zap');
+    m.shockT = SHOCK_LEN;
+    m.punchTimer = 0;
+    world.shake = Math.max(world.shake, 1.5);
+    smokes.push({ x: tx, y: ty + 2, t: 150 });            // røgen vælter ud af det smadrede fjernsyn
+    if (m.state === 'climb') {
+      // slipper muren og ryger lidt ud fra den
+      const side = m.side || 1;
+      fall(m);
+      m.vx = side * 1.2; m.knockT = 14; m.vy = -1;
+      floatText('AUV!', m.x, m.y - 40, '#ffd84a');
+    }
+  }
+
   /** Katten springer ud af vinduet, lander på benene og stikker af. */
   function flingCat(m, x, y) {
     const dir = m.facing || 1;
@@ -890,8 +914,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       case 'civ': heal(m, 12); addScore(m, 200, x, y - 6); ev('eat'); break;
       case 'soldier': case 'cop': heal(m, 8); addScore(m, 100, x, y - 6); ev('eat'); break;
       case 'medic': heal(m, 30); addScore(m, 100, x, y - 6); floatText('AHH!', x, y - 16, '#7dff7d'); ev('eat'); break;
-      case 'food': heal(m, 20); addScore(m, 100, x, y - 6); ev('eat'); break;
-      case 'cake': heal(m, 25); addScore(m, 150, x, y - 6); floatText('NAM!', x, y - 16, '#ffb36b'); ev('eat'); break;
+      case 'food': heal(m, 20); addScore(m, 100, x, y - 6); floatText('GNASK!', x, y - 16, '#ffb36b'); ev('crunch'); break;
+      case 'cake': heal(m, 25); addScore(m, 150, x, y - 6); floatText('NAM!', x, y - 16, '#ffb36b'); ev('crunch'); break;
       case 'star': addScore(m, 1000, x, y - 6); ev('star'); break;
       case 'battery': m.health = 100; addScore(m, 100, x, y - 6); floatText('FULD ENERGI!', x, y - 16, '#7dff7d'); ev('eat'); break;
       case 'bomb':
@@ -1170,6 +1194,16 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   }
   function updateFx() {
     for (let i = flats.length - 1; i >= 0; i--) if (--flats[i].t <= 0) flats.splice(i, 1);
+    for (let i = smokes.length - 1; i >= 0; i--) {
+      const sm = smokes[i];
+      if (--sm.t <= 0) { smokes.splice(i, 1); continue; }
+      if (sm.t % 5 === 0) puffs.push({ x: sm.x + (rng() - 0.5) * 6, y: sm.y, vx: (rng() - 0.3) * 0.25, r: 2, life: 70 });
+    }
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const pf = puffs[i];
+      pf.x += pf.vx; pf.y -= 0.35; pf.r += 0.06;
+      if (--pf.life <= 0) puffs.splice(i, 1);
+    }
     for (let i = booms.length - 1; i >= 0; i--) if ((booms[i].f += 0.5) >= BOOM_FRAMES) booms.splice(i, 1);
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i];
@@ -1293,6 +1327,12 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       const alpha = m.spawnInvuln > 0 && ((m.animT >> 2) % 2) ? 0.35 : 1;
       // personen under foden sprætter, til foden rammer
       if (m.stompVictim && m.stompT > STOMP_HIT) sp.draw(ctx, WHO_WALK[m.stompVictim.who] || 'civ_walk', frame >> 2, Math.round(m.stompVictim.x), GROUND, { flip: ((frame >> 3) & 1) === 1 });
+      if (m.shockT > 0 && m.state !== 'mini') {
+        // stød: monsteret blinker hvidt/blåt, og lyn knitrer rundt om det
+        const flash = (frame >> 1) % 2 === 0;
+        sp.draw(ctx, flash ? `mon_${id}_hurt` : key, fr, Math.round(m.x) + (flash ? 1 : -1), Math.round(m.y) + dy, { flip, alpha: flash ? 0.55 : alpha });
+        drawBolts(ctx, m.x, m.y - 16, m.shockT);
+      } else
       sp.draw(ctx, key, fr, Math.round(m.x), Math.round(m.y) + dy, { flip, alpha });
       // personen, der bliver ædt, sprætter i munden og forsvinder ind
       if (m.eatWho && m.state !== 'mini') {
@@ -1307,12 +1347,36 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       const key = p.kind === 'shell' ? 'shell' : p.kind === 'rocket' ? 'rocket' : 'bullet';
       sp.draw(ctx, key, 0, Math.round(p.x), Math.round(p.y + (key === 'bullet' ? 1 : 2)), { flip: p.vx < 0 });
     }
+    for (const pf of puffs) {
+      const a = Math.min(0.6, pf.life / 70);
+      const rr = Math.round(pf.r);
+      ctx.fillStyle = `rgba(70,66,78,${a.toFixed(2)})`;
+      ctx.fillRect(Math.round(pf.x) - rr, Math.round(pf.y) - rr, rr * 2, rr * 2);
+      ctx.fillStyle = `rgba(120,116,128,${(a * 0.8).toFixed(2)})`;
+      ctx.fillRect(Math.round(pf.x) - rr + 1, Math.round(pf.y) - rr, rr, rr);
+    }
     for (const b of booms) {
       const f = Math.floor(b.f);
       ctx.drawImage(BOOM_IMG, f * BOOM_SIZE, 0, BOOM_SIZE, BOOM_SIZE, Math.round(b.x - BOOM_SIZE / 2), Math.round(b.y - BOOM_SIZE), BOOM_SIZE, BOOM_SIZE);
     }
     for (const p of parts) sp.draw(ctx, p.key, Math.min(p.frames - 1, Math.floor(p.f)), Math.round(p.x), Math.round(p.y));
     for (const t of texts) drawText(ctx, t.text, Math.round(t.x), Math.round(t.y), { color: t.color, align: 'center' });
+  }
+
+  /** Lyn: takkede gule/hvide streger ud fra midten af monsteret (kosmetisk, bruger Math.random). */
+  function drawBolts(ctx, cx, cy, t) {
+    const n = t > SHOCK_LEN - SHOCK_STUN ? 4 : 2;
+    for (let k = 0; k < n; k++) {
+      let x = cx + (Math.random() - 0.5) * 8, y = cy + (Math.random() - 0.5) * 10;
+      const ang = Math.random() * Math.PI * 2, len = 10 + Math.random() * 10;
+      const dx = Math.cos(ang), dy = Math.sin(ang);
+      ctx.fillStyle = k % 2 ? '#fff6a8' : '#8fe3ff';
+      for (let i = 0; i < len; i++) {
+        x += dx + (Math.random() - 0.5) * 1.6; y += dy + (Math.random() - 0.5) * 1.6;
+        ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+        if (i % 4 === 0) ctx.fillRect(Math.round(x) + 1, Math.round(y), 1, 1);
+      }
+    }
   }
 
   /** Skilt, klokketårn og markise på specialbygninger. */
@@ -1370,6 +1434,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   world.__flyers = () => flyers;
   world.__cars = () => cars;
   world.__shots = () => shots;
+  world.__tileAt = (x, y) => { const h = tileAt(x, y); return h && { bx: h.b.x, layer: h.b.layer, r: h.r, c: h.c, kind: h.tile.kind, content: h.tile.content, hole: h.tile.hole, broken: h.tile.broken }; };
   world.__covered = (x, y) => covered(x, y);
   world.__tryClimb = (m, away) => tryClimb(m, away);
   world.__soldiers = () => soldiers;

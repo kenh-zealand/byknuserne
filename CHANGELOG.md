@@ -9,6 +9,15 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.10.0 – 2026-12-03
+
+### Tilføjet
+- **Gnask!** – mad og lagkager i vinduerne lyder nu som et rigtigt gnask, når man spiser dem (3 varianter, CC0 "7 Eating Crunches" fra OpenGameArt).
+- **Stød fra fjernsynet**: monsteret blinker, og lyn knitrer rundt om det; røgen vælter ud af det smadrede fjernsyn, og der lyder en elektrisk brummen. Man er **lammet** et øjeblik (kan hverken gå eller slå), og **klatrer man, slipper man muren og falder ned** (AUV!).
+
+### Rettet
+- Klatrer man på et hus, rammer et slag ind mod muren nu altid det hus, man hænger på – før kunne det ramme et hus i den bageste række lige bagved.
+
 ## 1.9.1 – 2026-12-03
 
 ### Rettet

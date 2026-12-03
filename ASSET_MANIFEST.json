@@ -596,6 +596,74 @@
       "source_url": "https://opengameart.org/content/explosion-7",
       "attribution_required": false,
       "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:19:58.763752+00:00",
+      "checksum_sha256": "39f92de95397c3683d7a60f8c5788d546d5376d090db61c1159fe7f71dfbe286",
+      "files": [
+        "assets/sfx/crunch.ogg"
+      ],
+      "id": "OpenGameArt:crunch (7 Eating Crunches):https://opengameart.org/content/7-eating-crunches",
+      "title": "crunch (7 Eating Crunches)",
+      "author": "StarNinjas",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/7-eating-crunches",
+      "attribution_required": false,
+      "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:19:58.763752+00:00",
+      "checksum_sha256": "3066a8f0e86b3656a42a432d9ef408202cf418d4b40fbedfa8c8f535e614be79",
+      "files": [
+        "assets/sfx/crunch2.ogg"
+      ],
+      "id": "OpenGameArt:crunch2 (7 Eating Crunches):https://opengameart.org/content/7-eating-crunches",
+      "title": "crunch2 (7 Eating Crunches)",
+      "author": "StarNinjas",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/7-eating-crunches",
+      "attribution_required": false,
+      "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:19:58.763752+00:00",
+      "checksum_sha256": "46ff1d8eb5b5512a1a3cd8c1b1f9bb33f42f58c17ae08c1fd3dda2370e4e89b3",
+      "files": [
+        "assets/sfx/crunch3.ogg"
+      ],
+      "id": "OpenGameArt:crunch3 (7 Eating Crunches):https://opengameart.org/content/7-eating-crunches",
+      "title": "crunch3 (7 Eating Crunches)",
+      "author": "StarNinjas",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/7-eating-crunches",
+      "attribution_required": false,
+      "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:19:58.763752+00:00",
+      "checksum_sha256": "8dd282de72039dcd2d1c0155e502ce25a5b6cb48e0f7138f119054f9d2114fdb",
+      "files": [
+        "assets/sfx/zap.ogg"
+      ],
+      "id": "OpenGameArt:zap (The Essential Retro Video Game Sound Effects Collection):https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "title": "zap (The Essential Retro Video Game Sound Effects Collection)",
+      "author": "Juhani Junkala (SubspaceAudio)",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "attribution_required": false,
+      "attribution_text": null
     }
   ],
   "version": 1

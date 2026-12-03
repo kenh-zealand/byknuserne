@@ -31,7 +31,7 @@ export const GUIDE_PAGES = [
     title: 'BONUSSER I VINDUERNE',
     rows: [
       { sprite: 'item_food', name: 'MAD', color: '#ffb36b', pts: '+100',
-        lines: ['SMADR RUDEN OG SPIS DEN.', '+20 ENERGI.'] },
+        lines: ['SMADR RUDEN OG SPIS DEN - GNASK!', '+20 ENERGI.'] },
       { sprite: 'item_battery', name: 'BATTERI', color: '#7dff7d', pts: '+100',
         lines: ['GIVER FULD ENERGI MED DET SAMME.', 'SJÆLDENT - SKYND DIG!'] },
       { sprite: 'item_star', name: 'STJERNE', color: '#ffd84a', pts: '+1000',
@@ -48,7 +48,7 @@ export const GUIDE_PAGES = [
       { sprite: 'win_cat', name: 'KAT', color: '#ffb347', pts: '+150',
         lines: ['SPRINGER UD AF VINDUET OG STIKKER AF.', 'MIAV! SLÅ DEN IGEN PÅ GADEN.'] },
       { sprite: 'win_tv', name: 'FJERNSYN', color: '#aedcf3', pts: '+200',
-        lines: ['GIVER POINT - MEN OGSÅ ET LILLE STØD', '(LIDT SKADE). BZZT!'] },
+        lines: ['GIVER POINT, MEN OGSÅ STØD: LYN, RØG OG', 'LAMMET ET ØJEBLIK. KLATRER DU, FALDER DU!'] },
       { sprite: 'win_cake', name: 'LAGKAGE', color: '#ffb36b', pts: '+150',
         lines: ['GEMT BAG RUDEN. NAM!', '+25 ENERGI.'] },
     ],
