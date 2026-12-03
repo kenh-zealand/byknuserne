@@ -33,12 +33,17 @@ export function createInput() {
   const held = new Set();          // taster der holdes nede lige nu
   const pressedSince = new Set();  // taster trykket ned siden sidste poll()
   const prevPad = [{}, {}, {}];    // forrige gamepad-tilstand pr. slot (til edge-detektion)
+  let typed = [];                  // indtastede bogstaver (A-Z) og '\b' for slet – til rumkoden
 
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return; // lad browser-genveje være
     if (GAME_KEYS.has(e.code)) e.preventDefault();
     if (!e.repeat && !held.has(e.code)) pressedSince.add(e.code);
     held.add(e.code);
+    if (e.code === 'Backspace') { e.preventDefault(); typed.push('\b'); }
+    else if (typeof e.key === 'string' && /^[a-z]$/i.test(e.key)) typed.push(e.key.toUpperCase());
+    else if (/^Key[A-Z]$/.test(e.code) && !(e.key && e.key.length === 1)) typed.push(e.code.slice(3));
+    if (typed.length > 32) typed = typed.slice(-32);
   });
   window.addEventListener('keyup', (e) => {
     if (GAME_KEYS.has(e.code)) e.preventDefault();
@@ -100,5 +105,12 @@ export function createInput() {
     return out;
   }
 
-  return { poll };
+  /** Hent og tøm bufferen med indtastede bogstaver (bruges til at skrive en rumkode). */
+  function takeTyped() {
+    const t = typed;
+    typed = [];
+    return t;
+  }
+
+  return { poll, takeTyped };
 }

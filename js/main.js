@@ -13,6 +13,10 @@ import { loadSprites, drawText, textWidth } from './sprites.js';
 import { createWorld } from './world.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
+import {
+  checkServer, openConnection, createRecorder, packFrame, createPlayer,
+  encodeInput, decodeInput, mergeInputs, HELD_MASK,
+} from './net.js';
 
 const W = 384;
 const H = 216;
@@ -26,13 +30,17 @@ const MONSTER_INFO = {
 };
 const SLOT_COLORS = ['#ff5a5a', '#5aa8ff', '#ffd84a'];
 const SLOT_KEYS = ['F', 'O', 'NUM1 / .'];
-const MUSIC_STATES = new Set(['title', 'select', 'game']);
+const MUSIC_STATES = new Set(['title', 'select', 'game', 'lobby', 'join']);
+const MENU = ['SPIL PÅ SAMME PC', 'OPRET ONLINE SPIL', 'DELTAG I ONLINE SPIL'];
+const SEND_INTERVAL = 1000 / 30; // tegne-frames til gæster pr. sekund
 
 // ---------------------------------------------------------------------------
 // Canvas og skalering
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
-ctx.imageSmoothingEnabled = false;
+const realCtx = canvas.getContext('2d');
+realCtx.imageSmoothingEnabled = false;
+// ctx peger på den rigtige kontekst – eller på net-optagerens "tee", når værten sender en frame
+let ctx = realCtx;
 
 function fit() {
   const r = Math.min(window.innerWidth / W, window.innerHeight / H);
@@ -64,6 +72,11 @@ let muted = params.get('mute') === '1' || store('byknuserne_muted') === '1';
 let musicEnabled = store('byknuserne_music') !== '0';
 audio.setMuted(muted);
 
+function sfx(name) {
+  audio.sfx(name);
+  if (net.mode === 'host') net.pendingSfx.push(name);
+}
+
 function unlockAudio() {
   audio.unlock();
   updateMusic();
@@ -86,8 +99,37 @@ const g = {
   overT: 0,
   error: null,
   fps: 60,
+  menu: 0,           // valgt punkt på titelskærmen
+  netErr: '',        // fejltekst til 'neterror'
 };
 window.byknuserne = g;
+
+// Online-tilstand
+const net = {
+  available: null,   // kører vi fra server.js? (null = ved ikke endnu)
+  mode: null,        // null | 'host' | 'guest'
+  conn: null,
+  status: '',
+  // vært
+  code: '',
+  guests: new Map(), // id -> { id, slot, held, pressed }
+  pendingSfx: [],
+  recorder: null,
+  sending: false,
+  lastSend: 0,
+  toasts: [],        // { text, t }
+  // gæst
+  player: null,
+  slot: -1,
+  hostMusic: false,
+  lastHeld: -1,
+  joinCode: '',
+  joinErr: '',
+  // statistik
+  rate: { inPerSec: 0, outPerSec: 0, lastIn: 0, lastOut: 0, t: 0 },
+};
+g.net = net;
+checkServer().then((ok) => { net.available = ok; });
 
 function setState(s) {
   g.state = s;
@@ -96,7 +138,8 @@ function setState(s) {
 }
 
 function updateMusic() {
-  audio.music(musicEnabled && MUSIC_STATES.has(g.state));
+  const on = g.state === 'guest' ? net.hostMusic : MUSIC_STATES.has(g.state);
+  audio.music(musicEnabled && on);
 }
 
 function monsterName(id) {
@@ -134,7 +177,7 @@ function beginCity(cleared) {
   g.cleared = cleared;
   g.overT = 0;
   setState('city');
-  audio.sfx('levelup');
+  sfx('levelup');
 }
 
 function syncRoster() {
@@ -163,6 +206,7 @@ function update() {
   const inp = input.poll();
   g.t++;
   g.frame++;
+  if (net.mode === 'host') applyGuestInputs(inp);
 
   const i0 = inp[0];
   if (i0.mutePressed) {
@@ -178,7 +222,14 @@ function update() {
   // Gamepad-tryk tæller også som "første tast" til lyd
   if (inp.some((s) => s.punchPressed || s.jumpPressed || s.startPressed)) unlockAudio();
 
+  for (const t of net.toasts) t.t++;
+  net.toasts = net.toasts.filter((t) => t.t < 240);
+
   switch (g.state) {
+    case 'lobby': updateLobby(inp); break;
+    case 'join': updateJoin(inp); break;
+    case 'guest': updateGuest(inp); break;
+    case 'neterror': updateNetError(inp); break;
     case 'title': updateTitle(inp); break;
     case 'select': updateSelect(inp); break;
     case 'city': updateCity(inp); break;
@@ -190,24 +241,307 @@ function update() {
 
 function updateTitle(inp) {
   if (g.t < 15) return;
+  if (inp.some((k) => k.upPressed)) { g.menu = (g.menu + MENU.length - 1) % MENU.length; sfx('select'); }
+  if (inp.some((k) => k.downPressed)) { g.menu = (g.menu + 1) % MENU.length; sfx('select'); }
   const punchers = [0, 1, 2].filter((s) => inp[s].punchPressed);
-  if (inp[0].startPressed || punchers.length) {
+  if (!(inp[0].startPressed || punchers.length)) return;
+  if (g.menu === 0) {
     newSelect(punchers.length ? punchers : [0]);
-    audio.sfx('join');
+    sfx('join');
     setState('select');
+    return;
+  }
+  if (net.available !== true) { sfx('yuck'); return; }
+  sfx('join');
+  if (g.menu === 1) startHost();
+  else {
+    net.joinCode = (params.get('join') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    net.joinErr = '';
+    net.status = '';
+    input.takeTyped();
+    setState('join');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Online: vært
+
+function guestSlots() {
+  return [...net.guests.values()].map((gu) => gu.slot);
+}
+
+function slotTakenLocally(s) {
+  if (g.state === 'select' && g.sel && g.sel[s].joined) return true;
+  const p = g.world && g.world.players && g.world.players[s];
+  return !!(p && p.active && ['city', 'game', 'pause'].includes(g.state));
+}
+
+function startHost() {
+  closeNet();
+  net.mode = 'host';
+  net.code = '';
+  net.status = 'FORBINDER TIL SERVEREN...';
+  net.guests = new Map();
+  net.pendingSfx = [];
+  net.toasts = [];
+  net.recorder = createRecorder(realCtx, sprites);
+  net.conn = openConnection({ t: 'host' }, {
+    onJSON: onHostMessage,
+    onClose: (why) => netError(why),
+  });
+  setState('lobby');
+}
+
+function onHostMessage(m) {
+  switch (m.t) {
+    case 'room':
+      net.code = m.code;
+      net.status = '';
+      break;
+    case 'guest-join': {
+      const used = new Set(guestSlots());
+      const slot = [1, 2].find((s) => !used.has(s) && !slotTakenLocally(s));
+      if (slot === undefined) {
+        net.conn.sendJSON({ t: 'kick', id: m.id, msg: 'SPILLET ER FULDT' });
+        return;
+      }
+      net.guests.set(m.id, { id: m.id, slot, held: 0, pressed: 0 });
+      // alle hidtidige tegne-definitioner, så gæsten kan afspille frames
+      net.conn.sendJSON({ t: 'defs', to: m.id, list: net.recorder.allDefs() });
+      net.conn.sendJSON({ t: 'welcome', to: m.id, slot });
+      if (g.state === 'select' && g.sel) {
+        const c = g.sel[slot];
+        c.joined = true; c.ready = false;
+      }
+      toast('SPILLER ' + (slot + 1) + ' ER TILSLUTTET (ONLINE)');
+      sfx('join');
+      break;
+    }
+    case 'guest-leave':
+      guestLeft(m.id);
+      break;
+    case 'msg': {
+      const gu = net.guests.get(m.from);
+      const d = m.data || {};
+      if (gu && d.t === 'i') {
+        const b = d.b | 0;
+        gu.held = b & HELD_MASK;
+        gu.pressed |= b & ~HELD_MASK; // tryk huskes, til værten har brugt dem
+      }
+      break;
+    }
+  }
+}
+
+function guestLeft(id) {
+  const gu = net.guests.get(id);
+  if (!gu) return;
+  net.guests.delete(id);
+  const s = gu.slot;
+  if (g.sel && g.state === 'select') {
+    g.sel[s].joined = false;
+    g.sel[s].ready = false;
+  }
+  const p = g.world && g.world.players && g.world.players[s];
+  if (p && p.active) {
+    // monsteret skrumper og forsvinder (sidste liv)
+    p.lives = 0;
+    p.health = 0;
+  }
+  if (g.roster[s]) g.roster[s].lives = 0;
+  toast('SPILLER ' + (s + 1) + ' HAR FORLADT SPILLET');
+  sfx('shrink');
+}
+
+function toast(text) {
+  net.toasts.push({ text, t: 0 });
+  if (net.toasts.length > 3) net.toasts.shift();
+}
+
+/** Erstat input for de slots, som online-gæster styrer. */
+function applyGuestInputs(inp) {
+  // menu-taster er fælles for alle slots (kontrakten); gæster må kun pause/fortsætte selve spillet
+  let start = inp[0].startPressed;
+  let pause = inp[0].pausePressed;
+  const { mutePressed, musicPressed } = inp[0];
+  const guestMenu = ['game', 'pause'].includes(g.state);
+  for (const gu of net.guests.values()) {
+    const st = decodeInput(gu.held | gu.pressed);
+    gu.pressed = 0;
+    if (guestMenu) {
+      start = start || st.startPressed;
+      pause = pause || st.pausePressed;
+    }
+    inp[gu.slot] = st;
+  }
+  for (const k of inp) {
+    k.startPressed = start;
+    k.pausePressed = pause;
+    k.mutePressed = mutePressed;
+    k.musicPressed = musicPressed;
+  }
+}
+
+function updateLobby(inp) {
+  if (inp[0].pausePressed) {
+    sfx('select');
+    closeNet();
+    setState('title');
+    return;
+  }
+  if (g.t > 10 && net.code && (inp[0].startPressed || inp[0].punchPressed)) {
+    const gs = guestSlots();
+    newSelect([0, ...gs]);
+    sfx('join');
+    setState('select');
+  }
+}
+
+/** Send den netop optagne frame til gæsterne. */
+function sendFrame(fr) {
+  const conn = net.conn;
+  if (!conn || !conn.open) return;
+  if (fr.defs.length) conn.sendJSON({ t: 'defs', list: fr.defs });
+  net.sending = true;
+  packFrame(fr.bytes).then((buf) => {
+    net.sending = false;
+    if (net.conn === conn && conn.open) conn.sendBinary(buf);
+  }, () => { net.sending = false; });
+}
+
+// ---------------------------------------------------------------------------
+// Online: gæst
+
+function updateJoin(inp) {
+  if (inp[0].pausePressed) {
+    sfx('select');
+    closeNet();
+    setState('title');
+    return;
+  }
+  if (net.mode === 'guest') return; // forbinder ...
+  for (const ch of input.takeTyped()) {
+    if (ch === '\b') net.joinCode = net.joinCode.slice(0, -1);
+    else if (net.joinCode.length < 4) net.joinCode += ch;
+    net.joinErr = '';
+  }
+  if (inp[0].startPressed) {
+    if (net.joinCode.length === 4) startGuest(net.joinCode);
+    else { net.joinErr = 'KODEN SKAL HAVE 4 BOGSTAVER'; sfx('yuck'); }
+  }
+}
+
+function startGuest(code) {
+  closeNet();
+  net.mode = 'guest';
+  net.status = 'FORBINDER...';
+  net.slot = -1;
+  net.hostMusic = false;
+  net.lastHeld = -1;
+  net.player = createPlayer(sprites);
+  const conn = openConnection({ t: 'join', code }, {
+    onJSON: (m) => {
+      if (m.t === 'joined') {
+        net.status = '';
+        setState('guest');
+      } else if (m.t === 'welcome') {
+        net.slot = m.slot;
+      } else if (m.t === 'defs') {
+        net.player.define(m.list || []);
+      } else if (m.t === 'error') {
+        if (g.state === 'join') {
+          // fx forkert kode: bliv på indtastningsskærmen
+          closeNet();
+          net.joinErr = m.msg || 'KUNNE IKKE DELTAGE';
+          net.joinCode = '';
+          sfx('yuck');
+        } else netError(m.msg || 'AFBRUDT');
+      } else if (m.t === 'host-left') {
+        netError('VÆRTEN HAR FORLADT SPILLET');
+      }
+    },
+    onBinary: (buf) => {
+      net.player.receive(buf, (meta) => {
+        if (net.mode !== 'guest') return;
+        for (const s of meta.sfx) audio.sfx(s);
+        if (meta.music !== net.hostMusic) {
+          net.hostMusic = meta.music;
+          updateMusic();
+        }
+      });
+    },
+    onClose: (why) => {
+      if (g.state === 'join') {
+        closeNet();
+        net.joinErr = why;
+      } else netError(why);
+    },
+  });
+  net.conn = conn;
+}
+
+function updateGuest(inp) {
+  const st = mergeInputs(inp);
+  // forlad spillet med ESC, mens værten står i lobbyen
+  if (st.pausePressed && net.player && (net.player.state === 'lobby' || !net.player.hasFrame)) {
+    sfx('select');
+    closeNet();
+    setState('title');
+    return;
+  }
+  const bits = encodeInput(st);
+  const held = bits & HELD_MASK;
+  if (bits !== held || held !== net.lastHeld) {
+    net.conn.sendJSON({ t: 'i', b: bits });
+    net.lastHeld = held;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Fælles net-hjælpere
+
+function closeNet() {
+  if (net.conn) net.conn.close();
+  net.conn = null;
+  net.mode = null;
+  net.guests = new Map();
+  net.player = null;
+  net.code = '';
+  net.sending = false;
+  net.status = '';
+}
+
+function netError(msg) {
+  const wasHost = net.mode === 'host';
+  closeNet();
+  g.netErr = msg || 'FORBINDELSEN BLEV AFBRUDT';
+  if (wasHost) g.world = null;
+  sfx('gameover');
+  setState('neterror');
+}
+
+// Forlader man siden (eller lægges den i back/forward-cachen), lukkes forbindelsen pænt,
+// så de andre spillere får besked med det samme.
+window.addEventListener('pagehide', () => {
+  if (net.mode) netError('DU FORLOD SIDEN');
+});
+
+function updateNetError(inp) {
+  if (g.t > 360 || (g.t > 30 && (inp[0].startPressed || inp.some((k) => k.punchPressed)))) {
+    setState('title');
   }
 }
 
 function updateSelect(inp) {
   const sel = g.sel;
   if (inp[0].pausePressed) {
-    audio.sfx('select');
-    setState('title');
+    sfx('select');
+    setState(net.mode === 'host' ? 'lobby' : 'title');
     return;
   }
   if (sel.goT > 0) {
     if (++sel.goT > 45) {
-      startRun(sel.map((c) => (c.joined ? MONSTERS[c.idx] : null)), 1);
+      startRun(sel.map((c) => (c.joined ? MONSTERS[c.idx] : null)), Math.max(1, parseInt(params.get('level') || '1', 10) || 1));
     }
     return;
   }
@@ -215,26 +549,26 @@ function updateSelect(inp) {
     const c = sel[s];
     const k = inp[s];
     if (!c.joined) {
-      if (k.punchPressed) { c.joined = true; audio.sfx('join'); }
+      if (k.punchPressed) { c.joined = true; sfx('join'); }
       continue;
     }
     if (c.ready) {
-      if (k.jumpPressed) { c.ready = false; audio.sfx('select'); }
+      if (k.jumpPressed) { c.ready = false; sfx('select'); }
       continue;
     }
-    if (k.leftPressed) { c.idx = (c.idx + MONSTERS.length - 1) % MONSTERS.length; audio.sfx('select'); }
-    if (k.rightPressed) { c.idx = (c.idx + 1) % MONSTERS.length; audio.sfx('select'); }
-    if (k.punchPressed) { c.ready = true; audio.sfx('star'); }
-    else if (k.jumpPressed) { c.joined = false; audio.sfx('select'); }
+    if (k.leftPressed) { c.idx = (c.idx + MONSTERS.length - 1) % MONSTERS.length; sfx('select'); }
+    if (k.rightPressed) { c.idx = (c.idx + 1) % MONSTERS.length; sfx('select'); }
+    if (k.punchPressed) { c.ready = true; sfx('star'); }
+    else if (k.jumpPressed) { c.joined = false; sfx('select'); }
   }
   if (inp[0].startPressed) {
-    if (!sel.some((c) => c.joined)) { sel[0].joined = true; audio.sfx('join'); }
+    if (!sel.some((c) => c.joined)) { sel[0].joined = true; sfx('join'); }
     else sel.forEach((c) => { if (c.joined) c.ready = true; });
   }
   const joined = sel.filter((c) => c.joined);
   if (joined.length && joined.every((c) => c.ready)) {
     sel.goT = 1;
-    audio.sfx('levelup');
+    sfx('levelup');
   }
 }
 
@@ -246,7 +580,7 @@ function updateCity(inp) {
 function updateGame(inp) {
   const w = g.world;
   if (inp[0].pausePressed || inp[0].startPressed) {
-    audio.sfx('select');
+    sfx('select');
     setState('pause');
     return;
   }
@@ -270,8 +604,8 @@ function updateGame(inp) {
   w.update(worldInp);
 
   const events = w.events || [];
-  if (joinedNow && !events.includes('join')) audio.sfx('join');
-  for (const e of events) audio.sfx(e);
+  if (joinedNow && !events.includes('join')) sfx('join');
+  for (const e of events) sfx(e);
   events.length = 0;
 
   syncRoster();
@@ -285,7 +619,7 @@ function updateGame(inp) {
     // kort frist (og chance for at nogen hopper ind) før GAME OVER
     if (++g.overT > 120) {
       setState('gameover');
-      audio.sfx('gameover');
+      sfx('gameover');
     }
   } else {
     g.overT = 0;
@@ -294,16 +628,16 @@ function updateGame(inp) {
 
 function updatePause(inp) {
   if (g.t > 5 && (inp[0].pausePressed || inp[0].startPressed)) {
-    audio.sfx('select');
+    sfx('select');
     setState('game');
   }
 }
 
 function updateGameOver(inp) {
   if (g.t > 60 && inp.some((k) => k.startPressed || k.punchPressed)) {
-    audio.sfx('select');
+    sfx('select');
     g.world = null;
-    setState('title');
+    setState(net.mode === 'host' ? 'lobby' : 'title');
   }
 }
 
@@ -360,6 +694,15 @@ function dim(a = 0.6) {
   ctx.fillRect(0, 0, W, H);
 }
 
+// lille trekant-pil (dir 1 = peger mod højre)
+function arrow(x, y, dir, color = '#ffd84a') {
+  ctx.fillStyle = color;
+  for (let i = 0; i < 6; i++) {
+    const h = 6 - i;
+    ctx.fillRect(Math.round(x + (dir > 0 ? i : -i - 1)), y - h, 1, h * 2);
+  }
+}
+
 function heart(x, y, color) {
   ctx.fillStyle = color;
   ctx.fillRect(x, y, 2, 1);
@@ -367,6 +710,15 @@ function heart(x, y, color) {
   ctx.fillRect(x, y + 1, 5, 2);
   ctx.fillRect(x + 1, y + 3, 3, 1);
   ctx.fillRect(x + 2, y + 4, 1, 1);
+}
+
+function isGuestSlot(s) {
+  return net.mode === 'host' && guestSlots().includes(s);
+}
+
+function slotKeyLabel(s) {
+  if (isGuestSlot(s)) return 'ONLINE';
+  return SLOT_KEYS[s];
 }
 
 // ---------------------------------------------------------------------------
@@ -386,7 +738,7 @@ function drawHUD() {
 
     if (!p || !p.active) {
       if (blink(30)) text('TRYK SLÅ', x0 + 64, 6, { color: col, align: 'center' });
-      text('(' + SLOT_KEYS[s] + ')', x0 + 64, 15, { color: '#aaa', align: 'center' });
+      text('(' + slotKeyLabel(s) + ')', x0 + 64, 15, { color: '#aaa', align: 'center' });
       continue;
     }
 
@@ -442,8 +794,25 @@ function drawTitle() {
     sprites.draw(ctx, 'mon_' + m + '_walk', Math.floor(g.frame / 8) + i, Math.round(x), 196);
   });
 
-  if (blink(30) && g.t > 50) {
-    text('TRYK SLÅ / ENTER', W / 2, 112, { color: '#fff', scale: 2, align: 'center' });
+  if (g.t > 50) {
+    MENU.forEach((label, i) => {
+      const y = 88 + i * 18;
+      const on = i === g.menu;
+      const needsServer = i > 0 && net.available !== true;
+      let col = on ? '#ffd84a' : '#8890b0';
+      if (needsServer) col = on ? '#c08080' : '#605870';
+      text(label, W / 2, y, { color: col, scale: 2, align: 'center' });
+      if (on && blink(20)) {
+        const hw = textWidth(label, 2) / 2;
+        arrow(W / 2 - hw - 12, y + 7, 1);
+        arrow(W / 2 + hw + 11, y + 7, -1);
+      }
+    });
+    if (g.menu > 0 && net.available !== true) {
+      text(net.available === null ? 'TJEKKER SERVER...' : 'KRÆVER SERVER.JS', W / 2, 144, { color: '#ff7070', align: 'center' });
+    } else {
+      text('OP/NED VÆLG    SLÅ/ENTER OK', W / 2, 144, { color: '#99a', align: 'center' });
+    }
   }
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   ctx.fillRect(0, 197, W, 19);
@@ -469,11 +838,11 @@ function drawSelect() {
     ctx.fillRect(x, 26, 2, 172);
     ctx.fillRect(x + 118, 26, 2, 172);
 
-    text('SPILLER ' + (s + 1), cx, 32, { color: col, align: 'center' });
+    text('SPILLER ' + (s + 1) + (isGuestSlot(s) ? ' (ONLINE)' : ''), cx, 32, { color: col, align: 'center' });
 
     if (!c.joined) {
       if (blink(30)) text('TRYK SLÅ', cx, 100, { color: col, scale: 2, align: 'center' });
-      text('(' + SLOT_KEYS[s] + ')', cx, 120, { color: '#aaa', align: 'center' });
+      text('(' + slotKeyLabel(s) + ')', cx, 120, { color: '#aaa', align: 'center' });
       continue;
     }
     const m = MONSTERS[c.idx];
@@ -481,8 +850,8 @@ function drawSelect() {
     drawScaled('portrait_' + m, 0, cx, 92, 2);
     if (!c.ready) {
       const bob = blink(20) ? 0 : 1;
-      text('<', cx - 52 + bob, 64, { color: '#fff', scale: 2 });
-      text('>', cx + 42 - bob, 64, { color: '#fff', scale: 2 });
+      arrow(cx - 46 + bob, 71, -1, '#fff');
+      arrow(cx + 46 - bob, 71, 1, '#fff');
     }
     text(info.name, cx, 98, { color: info.color, scale: 2, align: 'center' });
     const anim = c.ready ? 'punch' : 'idle';
@@ -494,15 +863,15 @@ function drawSelect() {
       ctx.fillRect(cx - 30, 176, 60, 16);
       text('KLAR!', cx, 178, { color: '#b8ffb8', scale: 2, align: 'center' });
     } else {
-      text('SLÅ = KLAR', cx, 178, { color: blink(15) ? '#fff' : '#888', align: 'center' });
-      text('HOP = TILBAGE', cx, 187, { color: '#777', align: 'center' });
+      text('SLÅ: KLAR', cx, 178, { color: blink(15) ? '#fff' : '#888', align: 'center' });
+      text('HOP: TILBAGE', cx, 187, { color: '#777', align: 'center' });
     }
   }
   if (sel.goT > 0) {
     dim(Math.min(0.6, sel.goT / 45));
     text('SMADR LØS!', W / 2, 96, { color: '#ffd84a', scale: 3, align: 'center' });
   } else {
-    text('ENTER = START    ESC = TILBAGE', W / 2, 205, { color: '#99a', align: 'center' });
+    text('ENTER: START    ESC: TILBAGE', W / 2, 205, { color: '#99a', align: 'center' });
   }
 }
 
@@ -577,6 +946,119 @@ function drawGameOver() {
   if (g.t > 60 && blink(30)) text('TRYK ENTER', W / 2, 190, { color: '#fff', scale: 2, align: 'center' });
 }
 
+// ---------------------------------------------------------------------------
+// Online-skærme
+
+function panel(x, y, w, h, col) {
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = col;
+  ctx.fillRect(x, y, w, 1);
+  ctx.fillRect(x, y + h - 1, w, 1);
+}
+
+function drawLobby() {
+  drawBackdrop('#10183a');
+  dim(0.3);
+  text('ONLINE SPIL', W / 2, 6, { color: '#fff', scale: 2, align: 'center' });
+  panel(92, 24, 200, 62, '#ffd84a');
+  text('RUMKODE', W / 2, 29, { color: '#aab', align: 'center' });
+  if (net.code) {
+    text(net.code, W / 2, 41, { color: '#ffd84a', scale: 5, align: 'center' });
+  } else {
+    text(net.status || 'VENTER...', W / 2, 52, { color: '#fff', align: 'center' });
+  }
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  text('ADRESSE: ' + location.host.toUpperCase(), W / 2, 92, { color: '#ccd', align: 'center' });
+  if (local) text('(VENNER SKAL BRUGE PC\'ENS IP-ADRESSE ELLER EN TUNNEL)', W / 2, 101, { color: '#889', align: 'center' });
+
+  const gs = new Map([...net.guests.values()].map((gu) => [gu.slot, gu]));
+  for (let s = 0; s < 3; s++) {
+    const y = 116 + s * 16;
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(70, y - 3, 244, 13);
+    text('SPILLER ' + (s + 1), 76, y, { color: SLOT_COLORS[s] });
+    let what;
+    let col = '#fff';
+    if (s === 0) what = 'VÆRTEN';
+    else if (gs.has(s)) { what = 'ONLINE - TILSLUTTET!'; col = '#8f8'; }
+    else { what = blink(30) ? 'VENTER PÅ GÆST...' : 'LEDIG (ELLER LOKAL)'; col = '#889'; }
+    text(what, 150, y, { color: col });
+  }
+  text('ENTER/SLÅ: START    ESC: AFSLUT', W / 2, 172, { color: '#ffe', align: 'center' });
+  text('GÆSTER: VÆLG "DELTAG I ONLINE SPIL" OG SKRIV KODEN', W / 2, 184, { color: '#99a', align: 'center' });
+}
+
+function drawJoin() {
+  drawBackdrop('#10183a');
+  dim(0.3);
+  text('DELTAG I ONLINE SPIL', W / 2, 12, { color: '#fff', scale: 2, align: 'center' });
+  text('SKRIV RUMKODEN (4 BOGSTAVER):', W / 2, 44, { color: '#ccd', align: 'center' });
+  for (let i = 0; i < 4; i++) {
+    const x = W / 2 - 74 + i * 38;
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(x, 58, 32, 40);
+    const cur = i === net.joinCode.length && net.mode !== 'guest';
+    ctx.fillStyle = cur && blink(15) ? '#ffd84a' : '#556';
+    ctx.fillRect(x, 96, 32, 2);
+    const ch = net.joinCode[i];
+    if (ch) text(ch, x + 16, 64, { color: '#ffd84a', scale: 4, align: 'center' });
+  }
+  if (net.mode === 'guest') {
+    text(net.status || 'FORBINDER...', W / 2, 114, { color: '#fff', align: 'center' });
+  } else if (net.joinErr) {
+    text(net.joinErr, W / 2, 114, { color: '#ff6060', scale: 1, align: 'center' });
+  }
+  text('ENTER: FORBIND    ESC: TILBAGE', W / 2, 136, { color: '#ffe', align: 'center' });
+  text('DU STYRER MED WASD/PILE + F (SLÅ) OG G (HOP)', W / 2, 150, { color: '#99a', align: 'center' });
+  text('ELLER EN GAMEPAD', W / 2, 160, { color: '#99a', align: 'center' });
+}
+
+function drawGuest() {
+  const p = net.player;
+  if (!p || !p.draw(ctx)) {
+    drawBackdrop('#10183a');
+    dim(0.4);
+    text('TILSLUTTET!', W / 2, 70, { color: '#8f8', scale: 2, align: 'center' });
+    if (blink(30)) text('VENTER PÅ VÆRTEN...', W / 2, 100, { color: '#fff', align: 'center' });
+    return;
+  }
+  const st = p.state;
+  const me = net.slot >= 0 ? 'DU ER SPILLER ' + (net.slot + 1) : 'DU ER GÆST';
+  const col = net.slot >= 0 ? SLOT_COLORS[net.slot] : '#fff';
+  if (st === 'lobby') {
+    ctx.fillStyle = '#0a0e22';
+    ctx.fillRect(0, 168, W, 26);
+    text(me + ' - VENTER PÅ AT VÆRTEN STARTER', W / 2, 171, { color: col, align: 'center' });
+    text('ESC: FORLAD SPILLET', W / 2, 183, { color: '#99a', align: 'center' });
+  } else if (st === 'select') {
+    ctx.fillStyle = '#0a0e22';
+    ctx.fillRect(0, 200, W, 16);
+    text(me + ' - VENSTRE/HØJRE, SLÅ: KLAR', W / 2, 204, { color: col, align: 'center' });
+  }
+}
+
+function drawNetError() {
+  drawBackdrop('#200a10');
+  dim(0.5);
+  text('FORBINDELSEN RØG', W / 2, 60, { color: '#ff4040', scale: 3, align: 'center' });
+  text(g.netErr, W / 2, 100, { color: '#fff', align: 'center' });
+  if (blink(30)) text('TRYK ENTER', W / 2, 140, { color: '#ffd84a', scale: 2, align: 'center' });
+}
+
+function drawToasts() {
+  net.toasts.forEach((tt, i) => {
+    const a = tt.t > 200 ? (240 - tt.t) / 40 : 1;
+    ctx.globalAlpha = Math.max(0, a);
+    const y = 30 + i * 12;
+    const w = textWidth(tt.text) + 8;
+    ctx.fillStyle = 'rgba(0,0,0,0.75)';
+    ctx.fillRect(Math.round(W / 2 - w / 2), y - 2, w, 11);
+    text(tt.text, W / 2, y, { color: '#ffd84a', align: 'center' });
+    ctx.globalAlpha = 1;
+  });
+}
+
 function render() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
@@ -590,7 +1072,12 @@ function render() {
     case 'game': drawGame(); break;
     case 'pause': drawPause(); break;
     case 'gameover': drawGameOver(); break;
+    case 'lobby': drawLobby(); break;
+    case 'join': drawJoin(); break;
+    case 'guest': drawGuest(); break;
+    case 'neterror': drawNetError(); break;
   }
+  if (net.mode === 'host' && ['city', 'game', 'pause', 'gameover'].includes(g.state)) drawToasts();
   if (DEBUG) {
     text(g.state.toUpperCase() + ' ' + g.fps + ' FPS', W - 2, H - 9, { color: '#0f0', align: 'right' });
   }
@@ -647,6 +1134,45 @@ function applyDebugParams() {
 }
 
 // ---------------------------------------------------------------------------
+// Vært: optag og send frames til gæsterne (~30/s)
+
+function renderAndSend(now) {
+  const conn = net.conn;
+  const want = net.mode === 'host' && conn && conn.open && net.guests.size > 0 &&
+    now - net.lastSend >= SEND_INTERVAL - 4 && !net.sending && conn.bufferedAmount < 256 * 1024;
+  if (!want) {
+    if (net.mode === 'host' && net.guests.size === 0) net.pendingSfx.length = 0;
+    render();
+    return;
+  }
+  net.lastSend = now;
+  const rec = net.recorder;
+  rec.begin(g.state, MUSIC_STATES.has(g.state), net.pendingSfx);
+  net.pendingSfx = [];
+  ctx = rec.ctx;
+  try {
+    render();
+  } finally {
+    ctx = realCtx;
+  }
+  sendFrame(rec.end());
+}
+
+function netStats(now) {
+  const r = net.rate;
+  if (now - r.t < 1000) return;
+  const c = net.conn;
+  const bin = c ? c.bytesIn : 0;
+  const bout = c ? c.bytesOut : 0;
+  const dt = r.t ? (now - r.t) / 1000 : 1;
+  r.inPerSec = Math.max(0, Math.round((bin - r.lastIn) / dt));
+  r.outPerSec = Math.max(0, Math.round((bout - r.lastOut) / dt));
+  r.lastIn = bin;
+  r.lastOut = bout;
+  r.t = now;
+}
+
+// ---------------------------------------------------------------------------
 // Fast tidsskridt med akkumulator
 
 let last = performance.now();
@@ -665,13 +1191,15 @@ function frame(now) {
       steps++;
     }
     if (steps >= 15) acc = 0;
-    render();
+    renderAndSend(now);
     g.error = null;
   } catch (err) {
+    ctx = realCtx;
     if (!g.error) console.error(err);
     g.error = err;
     drawError();
   }
+  netStats(now);
   fpsCount++;
   if (now - fpsT >= 1000) {
     g.fps = fpsCount;

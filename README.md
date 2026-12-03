@@ -13,6 +13,8 @@ python3 -m http.server 8000
 
 Åbn derefter <http://localhost:8000> i en browser.
 
+Vil du også kunne spille over nettet, så start i stedet med `node server.js` (se [Spil over nettet](#spil-over-nettet)).
+
 ## Styring
 
 | Spiller | Bevægelse   | Slå              | Hop              |
@@ -31,10 +33,53 @@ Klatring: Gå hen til en bygning, og hold op eller ned.
 
 ## Sådan spiller du
 
-1. På titelskærmen trykker du **Slå** eller **Enter**.
+1. På titelskærmen vælger du **SPIL PÅ SAMME PC** med op/ned og trykker **Slå** eller **Enter**.
 2. På monstervalget tilslutter hver spiller sig med **Slå**, vælger monster med **venstre/højre** og trykker **Slå** igen for at melde sig KLAR. **Hop** fortryder. To spillere må gerne vælge samme monster.
 3. Væl alle bygninger i byen for at komme videre til næste dag og næste by. Point og liv føres med videre.
 4. Nye spillere kan hoppe ind midt i spillet ved at trykke **Slå**.
+
+## Spil over nettet
+
+Man kan både spille på samme pc (op til 3 spillere på ét tastatur/gamepads) og over nettet.
+Online-spil kræver, at spillet hentes fra den medfølgende server, `server.js` (Node 18 eller nyere, ingen npm-pakker):
+
+```sh
+cd rampage
+node server.js            # port 8000 – eller fx PORT=9000 node server.js
+```
+
+Serveren skriver sine adresser ud, f.eks. `http://192.168.1.20:8000`.
+
+1. **Værten** åbner spillet og vælger **OPRET ONLINE SPIL**. Skærmen viser en rumkode på 4 bogstaver.
+2. **Gæsterne** åbner samme adresse i deres egen browser, vælger **DELTAG I ONLINE SPIL** og skriver koden.
+   Gæster styrer med **WASD** eller **piletasterne**, **F** slår og **G** hopper. En gamepad virker også.
+3. Værten trykker **Enter**. Nu vælger alle deres monster, og spillet går i gang.
+
+Der kan være op til 2 online-gæster. Værten kan selv have flere lokale spillere på de pladser, der er ledige.
+Gæster kan også hoppe ind midt i spillet ved at trykke **Slå**.
+
+**På samme netværk (LAN):** Gæsterne bruger pc'ens IP-adresse, f.eks. `http://192.168.1.20:8000`, ikke `localhost`.
+Måske skal porten åbnes i pc'ens firewall.
+
+**Over internettet** er der to muligheder:
+
+- **Port-forwarding:** Videresend TCP-porten (8000) i routeren til pc'en, og giv gæsterne `http://<din-offentlige-ip>:8000`.
+- **En tunnel** (nemmest, kræver ingen opsætning i routeren), f.eks. med Cloudflare:
+
+  ```sh
+  cloudflared tunnel --url http://localhost:8000
+  ```
+
+  Den udskriver en `https://….trycloudflare.com`-adresse, som alle (også værten) kan bruge. WebSocket-forbindelsen
+  går automatisk over `wss://`, når siden er åbnet via https.
+
+Sådan virker det: Værtens browser kører hele spillet. Gæsterne sender kun deres tastetryk, og værten sender en
+komprimeret tegneliste tilbage ca. 30 gange i sekundet (typisk 25–45 KB/s pr. gæst). Lyd og musik følger med.
+Værtens fane skal blive i forgrunden, ellers sætter browseren spillet på pause for alle.
+Hvis forbindelsen ryger, vises en fejl, og man kommer tilbage til titelskærmen.
+
+Åbnes spillet uden `server.js` (f.eks. med `python3 -m http.server`), virker spil på samme pc som før. Online-punkterne
+viser så bare "KRÆVER SERVER.JS".
 
 ## Debug-parametre
 
@@ -44,9 +89,10 @@ Man kan springe direkte til en bestemt tilstand via URL'en, f.eks. `http://local
 |-----------|-----------|
 | `state=title\|select\|city\|game\|pause\|gameover` | Start i den valgte tilstand |
 | `p=grus,slimo,volt` | Monstre for spiller 1–3. Lad en plads stå tom, hvis den spiller ikke skal være med, f.eks. `p=,volt`. |
-| `level=N` | Start på dag N |
+| `level=N` | Start på dag N (virker også i online-spil) |
 | `mute=1` | Start uden lyd |
 | `debug=1` | Vis tilstand og FPS |
+| `join=ABCD` | Udfyld rumkoden på skærmen "Deltag i online spil" |
 
 ## Lyd og grafik fra ASSETMCP
 
