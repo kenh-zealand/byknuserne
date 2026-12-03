@@ -118,6 +118,18 @@ OpenGameArt. Originalerne ligger i det fælles bibliotek `~/game-assets`. Se `CR
 - `?synth=1` i adressen tvinger de syntetiske lyde, så du kan sammenligne.
 - Vil du bytte en lyd ud, så læg en ny `.ogg` med samme navn i `assets/sfx/`.
 
+## Highscores
+
+Kommer man på top 10 efter GAME OVER, skriver man sit navn. Med tastatur skriver man bare og trykker Enter;
+med gamepad (og som online-gæst) skifter op/ned bogstav, højre tilføjer et nyt, venstre sletter, og Slå gemmer.
+Listen kan også ses fra titelmenuen (*HIGHSCORES*).
+
+- På keha.dk er listen fælles for alle spillere og ligger i Cloudflare-workerens Durable Object (`/highscores`).
+- Med `node server.js` gemmes den i `highscores.json` i projektmappen.
+- Uden server (fx `python3 -m http.server`) gemmes den kun i browseren.
+
+Reglerne (navnetegn, top 10, gyldige scorer) står ét sted: `js/hsrules.js`.
+
 ## Versioner
 
 Spillets versionsnummer står i `js/version.js` og vises øverst til højre på titelskærmen.

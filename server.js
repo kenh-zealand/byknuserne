@@ -97,6 +97,32 @@ function serveStatic(req, res, pathname) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Highscore-liste (samme regler som Cloudflare-udgaven, se js/hsrules.js), gemt i highscores.json
+
+const HS_FILE = path.join(ROOT, 'highscores.json');
+let hsRules = null;
+function hsLoad() {
+  try { const l = JSON.parse(fs.readFileSync(HS_FILE, 'utf8')); return Array.isArray(l) ? l : []; } catch (_) { return []; }
+}
+async function handleHighscores(req, res) {
+  hsRules = hsRules || await import('./js/hsrules.js');
+  const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+  if (req.method === 'GET') return json(200, { list: hsLoad() });
+  if (req.method !== 'POST') return sendPlain(res, 405, 'Metode ikke tilladt');
+  let body = '';
+  req.setEncoding('utf8');
+  req.on('data', (c) => { body += c; if (body.length > 1000) req.destroy(); });
+  req.on('end', () => {
+    let entry = null;
+    try { entry = hsRules.cleanEntry(JSON.parse(body)); } catch (_) { /* ugyldig JSON */ }
+    if (!entry) return sendPlain(res, 400, 'Ugyldig score');
+    const out = hsRules.insertScore(hsLoad(), entry);
+    if (out.rank >= 0) fs.writeFileSync(HS_FILE, JSON.stringify(out.list));
+    json(200, out);
+  });
+}
+
 const server = http.createServer((req, res) => {
   let url;
   try {
@@ -104,6 +130,7 @@ const server = http.createServer((req, res) => {
   } catch (_) {
     return sendPlain(res, 400, 'Ugyldig adresse');
   }
+  if (url.pathname.endsWith('/highscores')) return handleHighscores(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') return sendPlain(res, 405, 'Metode ikke tilladt');
   if (url.pathname.endsWith('/net-info')) {
     const body = JSON.stringify({ server: 'byknuserne', version: 1, rooms: rooms.size });

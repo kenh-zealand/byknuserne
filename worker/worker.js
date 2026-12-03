@@ -10,6 +10,8 @@
 //                    binære beskeder sendes til alle gæster (tegne-frames)
 //   gæst -> server : vilkårlig JSON, videresendes til værten som {t:'msg', from, data}
 
+import { cleanEntry, insertScore } from '../js/hsrules.js';
+
 const MAX_GUESTS = 2;
 const MAX_ROOMS = 500;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // ingen I/O (forveksles med 1/0)
@@ -21,6 +23,11 @@ export default {
     if (path.endsWith('/ws')) {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('Forventede WebSocket', { status: 426 });
       return env.LOBBY.get(env.LOBBY.idFromName('lobby')).fetch(request);
+    }
+    if (path.endsWith('/highscores')) {
+      // Fælles highscore-liste i sin egen Durable Object-instans
+      if (request.method !== 'GET' && request.method !== 'POST') return new Response('Metode ikke tilladt', { status: 405 });
+      return env.LOBBY.get(env.LOBBY.idFromName('highscores')).fetch(request);
     }
     if (path.endsWith('/net-info')) {
       return Response.json({ server: 'byknuserne', version: 1, host: 'cloudflare' },
@@ -42,6 +49,7 @@ export class Lobby {
   }
 
   async fetch(request) {
+    if (new URL(request.url).pathname.replace(/\/+$/, '').endsWith('/highscores')) return this.highscores(request);
     const pair = new WebSocketPair();
     const [client, ws] = Object.values(pair);
     ws.accept();
@@ -51,6 +59,21 @@ export class Lobby {
     ws.addEventListener('close', gone);
     ws.addEventListener('error', gone);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /** GET: listen. POST {name, score, monster, level}: indsæt og returnér { list, rank }. */
+  async highscores(request) {
+    const headers = { 'Cache-Control': 'no-store' };
+    let list = (await this.state.storage.get('highscores')) || [];
+    if (request.method === 'GET') return Response.json({ list }, { headers });
+    const body = await request.text();
+    if (body.length > 1000) return new Response('For stor', { status: 413 });
+    let entry = null;
+    try { entry = cleanEntry(JSON.parse(body)); } catch (_) { /* ugyldig JSON */ }
+    if (!entry) return new Response('Ugyldig score', { status: 400 });
+    const res = insertScore(list, entry);
+    if (res.rank >= 0) await this.state.storage.put('highscores', res.list);
+    return Response.json({ list: res.list, rank: res.rank }, { headers });
   }
 
   send(conn, data) {

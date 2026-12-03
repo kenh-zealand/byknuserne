@@ -9,3 +9,4 @@ ASSET_MANIFEST.json
 .gitignore
 .assetsignore
 *.log
+highscores.json

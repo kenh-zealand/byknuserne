@@ -15,6 +15,8 @@ import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { VERSION } from './version.js';
 import { statsFor } from './monsters.js';
+import { createHighscores } from './highscores.js';
+import { qualifies, NAME_MAX } from './hsrules.js';
 import {
   checkServer, openConnection, createRecorder, packFrame, createPlayer,
   encodeInput, decodeInput, mergeInputs, HELD_MASK,
@@ -33,7 +35,8 @@ const MONSTER_INFO = {
 const SLOT_COLORS = ['#ff5a5a', '#5aa8ff', '#ffd84a'];
 const SLOT_KEYS = ['F', 'O', 'NUM1 / .'];
 const MUSIC_STATES = new Set(['title', 'select', 'game', 'lobby', 'join']);
-const MENU = ['SPIL PÅ SAMME PC', 'OPRET ONLINE SPIL', 'DELTAG I ONLINE SPIL'];
+const MENU = ['SPIL PÅ SAMME PC', 'OPRET ONLINE SPIL', 'DELTAG I ONLINE SPIL', 'HIGHSCORES'];
+const NAME_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ0123456789 ';   // arkade-indtastning (op/ned)
 const SEND_INTERVAL = 1000 / 30; // tegne-frames til gæster pr. sekund
 
 // ---------------------------------------------------------------------------
@@ -107,6 +110,7 @@ const g = {
   netErr: '',        // fejltekst til 'neterror'
 };
 window.byknuserne = g;
+g.__setState = (st) => setState(st);   // bruges af automatiske tests
 
 // Online-tilstand
 const net = {
@@ -134,6 +138,8 @@ const net = {
 };
 g.net = net;
 checkServer().then((ok) => { net.available = ok; });
+const hs = createHighscores();
+hs.load();
 
 function setState(s) {
   g.state = s;
@@ -213,12 +219,13 @@ function update() {
   if (net.mode === 'host') applyGuestInputs(inp);
 
   const i0 = inp[0];
-  if (i0.mutePressed) {
+  const typing = g.state === 'hsname' || g.state === 'join';   // M/N er bogstaver, mens man skriver
+  if (i0.mutePressed && !typing) {
     muted = !muted;
     audio.setMuted(muted);
     store('byknuserne_muted', muted ? '1' : '0');
   }
-  if (i0.musicPressed) {
+  if (i0.musicPressed && !typing) {
     musicEnabled = !musicEnabled;
     store('byknuserne_music', musicEnabled ? '1' : '0');
     updateMusic();
@@ -240,6 +247,8 @@ function update() {
     case 'game': updateGame(inp); break;
     case 'pause': updatePause(inp); break;
     case 'gameover': updateGameOver(inp); break;
+    case 'hsname': updateNameEntry(inp); break;
+    case 'hslist': updateHighscores(inp); break;
   }
 }
 
@@ -255,6 +264,7 @@ function updateTitle(inp) {
     setState('select');
     return;
   }
+  if (g.menu === 3) { sfx('select'); openHighscores('title', []); return; }
   if (net.available !== true) { sfx('yuck'); return; }
   sfx('join');
   if (g.menu === 1) startHost();
@@ -426,7 +436,7 @@ function updateJoin(inp) {
   if (net.mode === 'guest') return; // forbinder ...
   for (const ch of input.takeTyped()) {
     if (ch === '\b') net.joinCode = net.joinCode.slice(0, -1);
-    else if (net.joinCode.length < 4) net.joinCode += ch;
+    else if (/^[A-Z]$/.test(ch) && net.joinCode.length < 4) net.joinCode += ch;
     net.joinErr = '';
   }
   if (inp[0].startPressed) {
@@ -678,8 +688,122 @@ function updateGameOver(inp) {
   if (g.t > 60 && inp.some((k) => k.startPressed || k.punchPressed)) {
     sfx('select');
     g.world = null;
-    setState(net.mode === 'host' ? 'lobby' : 'title');
+    // spillere, der kommer på highscore-listen, skriver deres navn – højeste score først
+    g.hsQueue = g.roster.map((r, s) => ({ r, s }))
+      .filter((o) => o.r && g.everPlayed[o.s] && qualifies(hs.list, o.r.score))
+      .sort((a, b) => b.r.score - a.r.score).map((o) => o.s);
+    g.hsBack = net.mode === 'host' ? 'lobby' : 'title';
+    g.hsMarks = [];
+    nextNameEntry();
   }
+}
+
+// ---------------------------------------------------------------------------
+// Highscores
+
+function openHighscores(back, marks) {
+  g.hsBack = back;
+  g.hsMarks = marks || [];
+  if (back === 'title') hs.load();
+  setState('hslist');
+}
+
+function nextNameEntry() {
+  if (!g.hsQueue || !g.hsQueue.length) { openHighscores(g.hsBack, g.hsMarks); return; }
+  g.hsSlot = g.hsQueue.shift();
+  g.hsName = '';
+  g.hsBusy = false;
+  input.takeTyped();
+  setState('hsname');
+}
+
+function updateNameEntry(inp) {
+  if (g.hsBusy || g.t < 20) return;
+  const slot = g.hsSlot, k = inp[slot];
+  const typed = input.takeTyped();
+  if (typed.length) {
+    // tastatur: skriv bogstaver direkte (Backspace sletter)
+    for (const ch of typed) {
+      if (ch === '\b') g.hsName = g.hsName.slice(0, -1);
+      else if (g.hsName.length < NAME_MAX) g.hsName += ch;
+    }
+  } else {
+    // arkade (gamepad / online-gæst / piletaster): op/ned skifter bogstav, højre = nyt bogstav, venstre = slet
+    const last = g.hsName.slice(-1);
+    const step = k.upPressed ? 1 : k.downPressed ? -1 : 0;
+    if (step) {
+      if (!g.hsName) g.hsName = 'A';
+      else {
+        const i = Math.max(0, NAME_CHARS.indexOf(last));
+        g.hsName = g.hsName.slice(0, -1) + NAME_CHARS[(i + step + NAME_CHARS.length) % NAME_CHARS.length];
+      }
+      sfx('select');
+    } else if (k.rightPressed && g.hsName.length < NAME_MAX) { g.hsName += 'A'; sfx('select'); }
+    else if (k.leftPressed && g.hsName) { g.hsName = g.hsName.slice(0, -1); sfx('select'); }
+  }
+  const done = inp[0].startPressed || (!typed.length && k.punchPressed);
+  if (!done) return;
+  const r = g.roster[slot];
+  const name = g.hsName.trim() || monsterName(r.monster);
+  g.hsBusy = true;
+  sfx('star');
+  hs.submit({ name, score: r.score, monster: r.monster, level: g.level }).then(() => {
+    g.hsMarks.push({ name: name.toUpperCase().slice(0, NAME_MAX), score: r.score });
+    nextNameEntry();
+  });
+}
+
+function updateHighscores(inp) {
+  if (g.t < 30) return;
+  if (inp.some((k) => k.startPressed || k.punchPressed || k.pausePressed)) {
+    sfx('select');
+    setState(g.hsBack || 'title');
+  }
+}
+
+function drawNameEntry() {
+  drawBackdrop('#10183a');
+  dim(0.3);
+  const slot = g.hsSlot, r = g.roster[slot], col = SLOT_COLORS[slot];
+  text('NY HIGHSCORE!', W / 2, 14, { color: '#ffd84a', scale: 3, align: 'center' });
+  panel(72, 46, 240, 128, col);
+  drawScaled('portrait_' + r.monster, 0, 110, 104, 2);
+  text('SPILLER ' + (slot + 1) + (isGuestSlot(slot) ? ' (ONLINE)' : ''), 140, 56, { color: col });
+  text(pad6(r.score), 140, 70, { color: '#fff', scale: 2 });
+  text('SKRIV DIT NAVN:', W / 2, 114, { color: '#aab', align: 'center' });
+  // navnefelt med blinkende markør
+  const shown = g.hsName + (g.hsName.length < NAME_MAX && blink(15) ? '_' : ' ');
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillRect(W / 2 - 66, 126, 132, 20);
+  text(shown, W / 2, 129, { color: '#fff', scale: 2, align: 'center' });
+  text(g.hsBusy ? 'GEMMER...' : 'TASTATUR: SKRIV  -  ENTER: GEM', W / 2, 152, { color: '#99a', align: 'center' });
+  text('PAD: OP/NED BOGSTAV, HØJRE NYT, SLÅ GEM', W / 2, 162, { color: '#778', align: 'center' });
+}
+
+function drawHighscores() {
+  drawBackdrop('#10183a');
+  dim(0.45);
+  text('HIGHSCORES', W / 2, 6, { color: '#ffd84a', scale: 3, align: 'center' });
+  const list = hs.list || [];
+  if (!list.length) {
+    text(hs.loading ? 'HENTER...' : 'INGEN ENDNU - BLIV DEN FØRSTE!', W / 2, 96, { color: '#ccd', align: 'center' });
+  }
+  let marked = (g.hsMarks || []).slice();
+  list.slice(0, 10).forEach((e, i) => {
+    const y = 34 + i * 15;
+    const mi = marked.findIndex((m) => m.name === e.name && m.score === e.score);
+    const isNew = mi >= 0;
+    if (isNew) marked.splice(mi, 1);
+    const col = isNew ? (blink(10) ? '#ffd84a' : '#fff') : i === 0 ? '#ffd84a' : i < 3 ? '#fff' : '#ccd';
+    if (isNew) { ctx.fillStyle = 'rgba(255,216,74,0.12)'; ctx.fillRect(60, y - 3, 264, 14); }
+    text((i + 1 + '.').padStart(3, ' '), 84, y, { color: col, align: 'right' });
+    sprites.draw(ctx, 'mon_' + e.monster + '_mini', g.frame >> 4, 98, y + 10);
+    text(e.name, 110, y, { color: col });
+    text('DAG ' + (e.level || 1), 236, y, { color: '#889', align: 'right' });
+    text(pad6(e.score), 316, y, { color: col, align: 'right' });
+  });
+  text(hs.online ? 'FÆLLES LISTE FOR ALLE SPILLERE' : 'GEMT I DENNE BROWSER', W / 2, 188, { color: '#778', align: 'center' });
+  if (g.t > 30 && blink(30)) text('TRYK ENTER', W / 2, 200, { color: '#fff', align: 'center' });
 }
 
 // ---------------------------------------------------------------------------
@@ -849,7 +973,7 @@ function drawTitle() {
     MENU.forEach((label, i) => {
       const y = 88 + i * 18;
       const on = i === g.menu;
-      const needsServer = i > 0 && net.available !== true;
+      const needsServer = (i === 1 || i === 2) && net.available !== true;
       let col = on ? '#ffd84a' : '#8890b0';
       if (needsServer) col = on ? '#c08080' : '#605870';
       text(label, W / 2, y, { color: col, scale: 2, align: 'center' });
@@ -859,10 +983,10 @@ function drawTitle() {
         arrow(W / 2 + hw + 11, y + 7, -1);
       }
     });
-    if (g.menu > 0 && net.available !== true) {
-      text(net.available === null ? 'TJEKKER SERVER...' : 'KRÆVER SERVER.JS', W / 2, 144, { color: '#ff7070', align: 'center' });
+    if ((g.menu === 1 || g.menu === 2) && net.available !== true) {
+      text(net.available === null ? 'TJEKKER SERVER...' : 'KRÆVER SERVER.JS', W / 2, 162, { color: '#ff7070', align: 'center' });
     } else {
-      text('OP/NED VÆLG    SLÅ/ENTER OK', W / 2, 144, { color: '#99a', align: 'center' });
+      text('OP/NED VÆLG    SLÅ/ENTER OK', W / 2, 162, { color: '#99a', align: 'center' });
     }
   }
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
@@ -1139,12 +1263,14 @@ function render() {
     case 'game': drawGame(); break;
     case 'pause': drawPause(); break;
     case 'gameover': drawGameOver(); break;
+    case 'hsname': drawNameEntry(); break;
+    case 'hslist': drawHighscores(); break;
     case 'lobby': drawLobby(); break;
     case 'join': drawJoin(); break;
     case 'guest': drawGuest(); break;
     case 'neterror': drawNetError(); break;
   }
-  if (net.mode === 'host' && ['city', 'game', 'pause', 'gameover'].includes(g.state)) { drawRoomCode(); drawToasts(); }
+  if (net.mode === 'host' && ['city', 'game', 'pause', 'gameover', 'hsname', 'hslist'].includes(g.state)) { drawRoomCode(); drawToasts(); }
   if (DEBUG) {
     text(g.state.toUpperCase() + ' ' + g.fps + ' FPS', W - 2, H - 9, { color: '#0f0', align: 'right' });
   }
@@ -1232,9 +1358,10 @@ function drawMuteBadge() {
   if (!muted || g.state === 'pause') return;
   const label = 'LYD FRA - TRYK M';
   const w = textWidth(label) + 8;
+  const y = g.state === 'title' ? 2 : H - 12;   // titelskærmen har hjælpetekst forneden
   ctx.fillStyle = 'rgba(120,20,20,0.85)';
-  ctx.fillRect(2, H - 12, w, 11);
-  text(label, 6, H - 10, { color: '#fff' });
+  ctx.fillRect(2, y, w, 11);
+  text(label, 6, y + 2, { color: '#fff' });
 }
 
 function netStats(now) {

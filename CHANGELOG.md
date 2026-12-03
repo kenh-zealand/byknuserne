@@ -9,6 +9,19 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.3.0 – 2026-12-03
+
+### Tilføjet
+- **Highscore-liste med navne** (top 10). Kommer man på listen efter GAME OVER, skriver man sit navn (højst 10 tegn: A-Z, ÆØÅ, 0-9).
+  - Tastatur: skriv navnet og tryk Enter.
+  - Gamepad og online-gæster: op/ned skifter bogstav, højre tilføjer et bogstav, venstre sletter, Slå gemmer.
+- Listen er **fælles for alle**, der spiller på keha.dk (gemt på serveren). Med `node server.js` gemmes den i `highscores.json`; uden server gemmes den i browseren.
+- Nyt menupunkt **HIGHSCORES** på titelskærmen.
+
+### Rettet
+- M og N slår ikke længere lyd/musik til og fra, mens man skriver et navn eller en rumkode.
+- *LYD FRA*-skiltet dækker ikke længere hjælpeteksten på titelskærmen.
+
 ## 1.2.0 – 2026-12-03
 
 ### Tilføjet
