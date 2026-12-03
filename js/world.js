@@ -913,18 +913,24 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     for (const m of world.players) {
       if (!m || m.state === 'gone') continue;
       if (m.state === 'mini' && (m.x < -20 || m.x > W + 20)) continue;
-      let key, fr = 0, flip = m.facing < 0;
+      let key, fr = 0, flip = m.facing < 0, dy = 0;
       const id = m.monster;
       if (m.state === 'mini') { key = `mon_${id}_mini`; fr = m.animT >> 3; flip = ((m.animT >> 3) % 2) === 1; }
       else if (m.hurtTimer > 0) key = `mon_${id}_hurt`;
       else if (m.eatTimer > 0) { key = `mon_${id}_eat`; fr = m.animT >> 3; }
-      else if (m.punchTimer > 0) { key = `mon_${id}_punch`; fr = m.punchTimer > PUNCH_HIT_AT ? 0 : 1; }
+      else if (m.punchTimer > 0) {
+        // slag op/ned har egne sprites (32x40); *_down-lærredet rækker 8 px under fødderne
+        const dir = m.punchDir === 'up' || m.punchDir === 'down' ? m.punchDir : '';
+        key = dir ? `mon_${id}_punch_${m.state === 'climb' ? 'climb_' : ''}${dir}` : `mon_${id}_punch`;
+        if (dir === 'down') dy = 8;
+        fr = m.punchTimer > PUNCH_HIT_AT ? 0 : 1;
+      }
       else if (m.state === 'climb') { key = `mon_${id}_climb`; fr = m.climbMoving ? m.animT >> 3 : 0; }
       else if (m.state === 'air') key = `mon_${id}_jump`;
       else if (Math.abs(m.vx) > 0.1) { key = `mon_${id}_walk`; fr = m.animT >> 3; }
       else { key = `mon_${id}_idle`; fr = m.animT >> 5; }
       const alpha = m.spawnInvuln > 0 && ((m.animT >> 2) % 2) ? 0.35 : 1;
-      sp.draw(ctx, key, fr, Math.round(m.x), Math.round(m.y), { flip, alpha });
+      sp.draw(ctx, key, fr, Math.round(m.x), Math.round(m.y) + dy, { flip, alpha });
     }
 
     for (const h of helis) sp.draw(ctx, 'heli', h.animT >> 2, Math.round(h.x), Math.round(h.y), { flip: h.face < 0, alpha: h.flash > 0 && h.flash % 2 ? 0.5 : 1 });

@@ -48,6 +48,10 @@ export function textWidth(text, scale=1): number
 Monstre (ca. 32x32, kigger mod HØJRE; spejling via `flip`), for `id` i grus/slimo/volt:
 - `mon_<id>_idle` (2), `mon_<id>_walk` (4), `mon_<id>_climb` (2), `mon_<id>_punch` (2),
   `mon_<id>_jump` (1), `mon_<id>_hurt` (1), `mon_<id>_eat` (2), `mon_<id>_mini` (2, ca. 12x12)
+- Slag op/ned (`m.punchDir`), 2 frames hver (0 = optræk, 1 = slag), **32x40**:
+  `mon_<id>_punch_up`, `mon_<id>_punch_down`, og under klatring `mon_<id>_punch_climb_up`, `mon_<id>_punch_climb_down`
+  (armen slår langs muren foran monsteret). `*_up`: de ekstra 8 px er over hovedet, tegnes normalt (bund-midte = fødder).
+  `*_down`: de ekstra 8 px er UNDER fødderne (næven) – world.js tegner dem ved `y + 8`.
 - `portrait_<id>` (1, 24x24 til HUD/valgskærm)
 
 Fjender og byfolk:

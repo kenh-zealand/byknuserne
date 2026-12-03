@@ -96,6 +96,9 @@ function rot90(g) { // med uret
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[x][h - 1 - y] = g[y][x];
   return out;
 }
+// Gentag kolonne x n ekstra gange (forlænger fx en arm)
+function stretchX(g, x, n) { return g.map((r) => [...r.slice(0, x), ...Array(n).fill(r[x]), ...r.slice(x)]); }
+function stretchY(g, y, n) { return [...g.slice(0, y), ...Array.from({ length: n }, () => g[y].slice()), ...g.slice(y)]; }
 function recolor(g, map) { return g.map((r) => r.map((c) => (map[c] || c))); }
 
 // Stempl en del på et grid med automatisk 1px kontur (4-naboer).
@@ -167,12 +170,22 @@ function rng(seed) {
 // Monster-bygger: hver frame er en liste af dele [del, x, y, {dark, flip}]
 // tegnet bagfra og frem på et 32x32 grid med kontur om hver del.
 // ---------------------------------------------------------------------------
-function composeFrame(parts, layers, w = 32, h = 32) {
+// Slag op/ned har højere lærred (32x40), så armen kan nå ud over kroppen:
+//  - *_up:   ekstra 8 px OVER hovedet (lag flyttes 8 ned); tegnes normalt med bund-midte ved fødderne.
+//  - *_down: ekstra 8 px UNDER fødderne; world.js tegner dem 8 px lavere (PUNCH_DOWN_DY), så kroppen står stille.
+const PUNCH_TALL = 8;
+function tallAnim(key) {
+  if (/^punch(_climb)?_up$/.test(key)) return { h: 32 + PUNCH_TALL, dy: PUNCH_TALL };
+  if (/^punch(_climb)?_down$/.test(key)) return { h: 32 + PUNCH_TALL, dy: 0 };
+  return { h: 32, dy: 0 };
+}
+
+function composeFrame(parts, layers, w = 32, h = 32, dy = 0) {
   const g = newGrid(w, h);
   for (const [name, x, y, o = {}] of layers) {
     const p = parts[name];
     if (!p) continue;
-    stamp(g, p, x, y, { map: o.dark ? DARK : (o.map || null), flip: !!o.flip });
+    stamp(g, p, x, y + dy, { map: o.dark ? DARK : (o.map || null), flip: !!o.flip });
   }
   return g;
 }
@@ -297,6 +310,14 @@ const GRUS_PARTS = prepParts({
   ],
 });
 
+// Slag op/ned: den samme knytnæve-arm som slaget til siden, drejet lodret (lys kant mod venstre)
+// (forlænget, så næven når ud over kroppen: se PUNCH_TALL)
+{
+  const long = stretchY(stretchX(GRUS_PARTS.armPunch, 8, 7), 4, 1);
+  GRUS_PARTS.armSmashDown = flipH(rot90(long));
+  GRUS_PARTS.armSmashUp = rot90(rot90(rot90(long)));
+}
+
 function grusLayers(o = {}) {
   const {
     bob = 0, lx = 0, ly = 0, rx = 0, ry = 0,
@@ -304,13 +325,13 @@ function grusLayers(o = {}) {
     head = 'head', hx = 0, hy = 0, tx = 0,
   } = o;
   const L = [];
-  const backPos = { armDown: [20, 13], armUp: [22, 0], armPunch: [14, 12] }[back];
+  const backPos = { armDown: [20, 13], armUp: [22, 0], armPunch: [14, 12], armSmashDown: [18, 14], armSmashUp: [20, -8] }[back];
   L.push([back, backPos[0] + bx, backPos[1] + bob + by, { dark: true }]);
   L.push(['leg', 9 + lx, 24 + ly, { dark: true }]);
   L.push(['leg', 15 + rx, 24 + ry]);
   L.push(['torso', 6 + tx, 13 + bob]);
   L.push([head, 15 + tx + hx, 6 + bob + hy]);
-  const frontPos = { armDown: [11, 14], armUp: [18, 1], armPunch: [13, 14] }[front];
+  const frontPos = { armDown: [11, 14], armUp: [18, 1], armPunch: [13, 14], armSmashDown: [15, 16], armSmashUp: [20, -8] }[front];
   L.push([front, frontPos[0] + fx, frontPos[1] + bob + fy]);
   return L;
 }
@@ -330,6 +351,25 @@ const GRUS_ANIMS = {
   punch: [
     grusLayers({ front: 'armDown', fx: -6, fy: -2, hx: -1, tx: -1, rx: 1 }),
     grusLayers({ front: 'armPunch', hx: 1, lx: -1, rx: 2 }),
+  ],
+  // slag nedad: armen løftes over hovedet og hamres lodret ned under fødderne
+  punch_down: [
+    grusLayers({ back: 'armDown', front: 'armUp', bob: -1, fx: -1, hx: -2, by: -1, ly: -1 }),
+    grusLayers({ front: 'armSmashDown', bob: 1, fx: 1, hx: -1, bx: -2, by: -1, lx: -1, rx: 1 }),
+  ],
+  // slag opad: dukker sig, og armen strækkes lodret op over hovedet
+  punch_up: [
+    grusLayers({ front: 'armDown', bob: 1, fx: -4, fy: 1, hx: -1, hy: 1 }),
+    grusLayers({ front: 'armSmashUp', hx: -4, hy: 1, fx: 1, bx: -1, by: 1, bob: -1 }),
+  ],
+  // under klatring: den ene arm holder fast i muren, den anden slår lodret langs den
+  punch_climb_down: [
+    grusLayers({ back: 'armUp', front: 'armUp', by: 1, fy: -2, ly: -3, lx: 2, hx: -3, hy: 1 }),
+    grusLayers({ back: 'armUp', front: 'armSmashDown', by: 1, fx: 6, ly: -3, lx: 2, rx: -2, hx: -3, hy: 1 }),
+  ],
+  punch_climb_up: [
+    grusLayers({ back: 'armUp', front: 'armDown', by: 1, fx: 3, fy: -1, ly: -2, lx: 2, hx: -3, hy: 1, bob: 1 }),
+    grusLayers({ back: 'armUp', front: 'armSmashUp', by: 4, fx: 3, ly: -2, lx: 2, hx: -3, hy: 1 }),
   ],
   jump: [grusLayers({ back: 'armUp', front: 'armUp', bob: -2, ly: -3, ry: -2, lx: 1, rx: -1, by: 2, fy: 1, hx: -3, hy: 1, fx: -4, bx: -6 })],
   hurt: [grusLayers({ head: 'headHurt', back: 'armUp', bx: -9, by: 3, fx: -6, fy: -1, hx: -2, hy: 1, tx: -1, bob: 1 })],
@@ -449,25 +489,34 @@ const SLIMO_PARTS = prepParts({
   ],
 });
 SLIMO_PARTS.armUp = flipV(SLIMO_PARTS.armDown);
+// Slag op/ned: slag-tentaklen forlænget og drejet lodret (se PUNCH_TALL)
+{
+  const long = stretchY(stretchX(SLIMO_PARTS.armPunch, 9, 8), 3, 1);
+  SLIMO_PARTS.armSmashDown = flipH(rot90(long));
+  SLIMO_PARTS.armSmashUp = rot90(rot90(rot90(long)));
+}
 
 function slimoLayers(o = {}) {
   const {
     bob = 0, legs = ['t1', 't0', 't1', 't0'], ly = [0, 0, 0, 0],
     back = 'armDown', bx = 0, by = 0, front = 'armDown', fx = 0, fy = 0,
-    body = 'body', tx = 0,
+    body = 'body', tx = 0, under = false,
   } = o;
   const L = [];
-  const backPos = { armDown: [21, 14], armUp: [20, 1], armPunch: [16, 12] }[back];
+  const backPos = { armDown: [21, 14], armUp: [20, 1], armPunch: [16, 12], armSmashDown: [18, 15], armSmashUp: [20, -8] }[back];
   L.push([back, backPos[0] + bx, backPos[1] + bob + by, { dark: true }]);
   // bagerste tentakler (mørke)
   L.push([legs[1], 11 + tx, 22 + ly[1], { dark: true }]);
   L.push([legs[3], 19 + tx, 22 + ly[3], { dark: true }]);
+  const frontPos = { armDown: [6, 15], armUp: [11, 2], armPunch: [14, 14], armSmashDown: [13, 16], armSmashUp: [17, -8] }[front];
+  const frontL = [front, frontPos[0] + fx, frontPos[1] + bob + fy];
+  // under: tentaklen skyder ud under/over kuplen (bag kroppen), så ansigtet ikke dækkes
+  if (under) L.push(frontL);
   L.push([body, 7 + tx, 9 + bob]);
   // forreste tentakler
   L.push([legs[0], 8 + tx, 23 + ly[0]]);
   L.push([legs[2], 15 + tx, 23 + ly[2]]);
-  const frontPos = { armDown: [6, 15], armUp: [11, 2], armPunch: [14, 14] }[front];
-  L.push([front, frontPos[0] + fx, frontPos[1] + bob + fy]);
+  if (!under) L.push(frontL);
   return L;
 }
 
@@ -486,6 +535,22 @@ const SLIMO_ANIMS = {
   punch: [
     slimoLayers({ front: 'armDown', fx: -3, fy: -2, tx: -1 }),
     slimoLayers({ front: 'armPunch', legs: ['t2', 't0', 't0', 't0'] }),
+  ],
+  punch_down: [
+    slimoLayers({ front: 'armUp', fx: 2, fy: -1, bob: -1, legs: ['t2', 't0', 't0', 't2'] }),
+    slimoLayers({ front: 'armSmashDown', under: true, fx: 0, bob: 1, legs: ['t0', 't1', 't2', 't1'] }),
+  ],
+  punch_up: [
+    slimoLayers({ front: 'armDown', fx: -2, fy: 1, bob: 1, legs: ['t0', 't1', 't0', 't1'] }),
+    slimoLayers({ front: 'armSmashUp', under: true, fx: 0, bob: -1, legs: ['t2', 't1', 't0', 't1'] }),
+  ],
+  punch_climb_down: [
+    slimoLayers({ back: 'armUp', front: 'armUp', by: 1, fy: -2, legs: ['t2', 't0', 't0', 't2'], ly: [-2, 0, 0, -1] }),
+    slimoLayers({ back: 'armUp', front: 'armSmashDown', by: 1, fx: 6, legs: ['t2', 't0', 't0', 't2'], ly: [-2, 0, 0, -1] }),
+  ],
+  punch_climb_up: [
+    slimoLayers({ back: 'armUp', front: 'armDown', by: 1, fx: 6, fy: -2, bob: 1, legs: ['t0', 't2', 't2', 't0'], ly: [0, -1, -2, 0] }),
+    slimoLayers({ back: 'armUp', front: 'armSmashUp', by: 3, fx: 4, legs: ['t0', 't2', 't2', 't0'], ly: [0, -1, -2, 0] }),
   ],
   jump: [slimoLayers({ back: 'armUp', front: 'armUp', bob: -2, legs: ['t2', 't2', 't0', 't0'], ly: [-2, -2, -2, -2], by: 1, fy: 1 })],
   hurt: [slimoLayers({ body: 'bodyHurt', back: 'armUp', front: 'armUp', fx: -6, fy: 1, bx: -1, by: 2, tx: -1, bob: 1, legs: ['t2', 't2', 't0', 't0'] })],
@@ -613,6 +678,12 @@ const VOLT_PARTS = prepParts({
   ],
 });
 VOLT_PARTS.clawUp = rot90(rot90(rot90(VOLT_PARTS.claw)));
+// Slag op/ned: slag-kloen med forlænget arm, drejet lodret (se PUNCH_TALL)
+{
+  const long = stretchX(VOLT_PARTS.clawPunch, 4, 6);
+  VOLT_PARTS.clawSmashDown = flipH(rot90(long));
+  VOLT_PARTS.clawSmashUp = rot90(rot90(rot90(long)));
+}
 
 function voltLayers(o = {}) {
   const {
@@ -621,7 +692,8 @@ function voltLayers(o = {}) {
     eye = 'eye', tx = 0, ant = 0,
   } = o;
   const L = [];
-  const clawPos = { claw: [19, 9], clawOpen: [19, 9], clawUp: [19, 0], clawPunch: [14, 11] };
+  const clawPos = { claw: [19, 9], clawOpen: [19, 9], clawUp: [19, 0], clawPunch: [14, 11], clawSmashDown: [16, 14], clawSmashUp: [19, -8] };
+  const hasArm = (k) => k !== 'clawPunch' && k !== 'clawSmashDown' && k !== 'clawSmashUp';
   // bageste klo + arm (mørk)
   const bp = clawPos[back];
   L.push(['arm', 19 + tx + Math.round(bx / 2), 10 + bob + by, { dark: true }]);
@@ -641,7 +713,7 @@ function voltLayers(o = {}) {
   L.push([legs[3], 21 + tx, 23 + ly[3]]);
   // forreste klo + arm
   const fp = clawPos[front];
-  if (front !== 'clawPunch') L.push(['arm', 17 + tx + Math.round(fx / 2), 14 + bob + Math.round(fy / 2)]);
+  if (hasArm(front)) L.push(['arm', 17 + tx + Math.round(fx / 2), 14 + bob + Math.round(fy / 2)]);
   L.push([front, fp[0] + fx + tx, fp[1] + bob + fy]);
   return L;
 }
@@ -661,6 +733,22 @@ const VOLT_ANIMS = {
   punch: [
     voltLayers({ front: 'clawOpen', fx: -3, fy: -1, tx: -1 }),
     voltLayers({ front: 'clawPunch', back: 'clawOpen', legs: ['legA', 'legB', 'legB', 'legA'] }),
+  ],
+  punch_down: [
+    voltLayers({ front: 'clawUp', fx: -1, fy: -1, bob: -1, ant: -1, ly: [1, 1, 1, 1] }),
+    voltLayers({ front: 'clawSmashDown', back: 'clawOpen', bob: 1, legs: ['legB', 'legA', 'legA', 'legB'], ant: 1 }),
+  ],
+  punch_up: [
+    voltLayers({ front: 'clawOpen', fx: -3, fy: 2, bob: 1, ant: 1, legs: ['legB', 'legB', 'legB', 'legB'] }),
+    voltLayers({ front: 'clawSmashUp', back: 'clawOpen', bob: -1, ant: -1, legs: ['legA', 'legB', 'legB', 'legA'] }),
+  ],
+  punch_climb_down: [
+    voltLayers({ back: 'clawUp', front: 'clawUp', by: 1, fy: -2, legs: ['legB', 'legA', 'legB', 'legA'], ly: [-2, 0, -2, 0] }),
+    voltLayers({ back: 'clawUp', front: 'clawSmashDown', by: 1, fx: 5, legs: ['legB', 'legA', 'legB', 'legA'], ly: [-2, 0, -2, 0] }),
+  ],
+  punch_climb_up: [
+    voltLayers({ back: 'clawUp', front: 'clawOpen', by: 1, fx: 2, fy: 2, bob: 1, legs: ['legA', 'legB', 'legA', 'legB'], ly: [0, -2, 0, -2] }),
+    voltLayers({ back: 'clawUp', front: 'clawSmashUp', by: 4, fx: 2, legs: ['legA', 'legB', 'legA', 'legB'], ly: [0, -2, 0, -2] }),
   ],
   jump: [voltLayers({ back: 'clawUp', front: 'clawUp', bob: -2, ly: [-3, -3, -3, -3], legs: ['legB', 'legB', 'legB', 'legB'], ant: -1 })],
   hurt: [voltLayers({ eye: 'eyeHurt', front: 'clawOpen', back: 'clawOpen', fx: -4, fy: -3, bx: -3, by: -2, tx: -1, bob: 1, ant: 1 })],
@@ -1438,7 +1526,8 @@ export function loadSprites() {
   ];
   for (const [id, parts, anims] of monsters) {
     for (const [anim, frames] of Object.entries(anims)) {
-      grids[`mon_${id}_${anim}`] = frames.map((layers) => composeFrame(parts, layers));
+      const { h, dy } = tallAnim(anim);
+      grids[`mon_${id}_${anim}`] = frames.map((layers) => composeFrame(parts, layers, 32, h, dy));
     }
     const mini = outlined(parts.mini);
     grids[`mon_${id}_mini`] = [mini, rot90(mini)];
