@@ -52,6 +52,30 @@ export const GUIDE_PAGES = [
     ],
   },
   {
+    title: 'SPECIALBYGNINGER',
+    rows: [
+      { sprite: 'icon_hospital', name: 'HOSPITAL', color: '#ff8d8d', pts: '+750',
+        lines: ['FØRSTEHJÆLPSKASSER I VINDUERNE:', '+30 ENERGI HVER (AHH!).'] },
+      { sprite: 'icon_townhall', name: 'RÅDHUS', color: '#f0a070', pts: '+1500',
+        lines: ['KLOKKETÅRN OG STJERNER I VINDUERNE.', 'STOR BONUS, NÅR DET VÆLTER.'] },
+      { sprite: 'icon_bakery', name: 'BAGER', color: '#ffb36b', pts: '+750',
+        lines: ['FYLDT MED MAD OG LAGKAGER.', 'GODT STED AT SPISE SIG STOR.'] },
+    ],
+  },
+  {
+    title: 'SPECIALBYGNINGER 2',
+    rows: [
+      { sprite: 'icon_hotel', name: 'HOTEL', color: '#ffd23f', pts: '+750',
+        lines: ['MANGE GÆSTER - OGSÅ PÅ TOILETTET.'] },
+      { sprite: 'icon_police', name: 'POLITISTATION', color: '#8fb8ff', pts: '+1000',
+        lines: ['BETJENTE SKYDER FRA VINDUERNE, OG DER', 'KOMMER DOBBELT SÅ MANGE POLITIBILER.'] },
+      { sprite: 'bld_b_window', name: 'HUSE I TO RÆKKER', color: '#ccd', pts: '',
+        lines: ['DE BAGESTE HUSE ER HØJERE. SMADR DET', 'FORRESTE HUS FOR AT NÅ HELT IND BAGVED.'] },
+      { sprite: 'bld_a_roof_l', name: 'FRI KANT', color: '#ccd', pts: '',
+        lines: ['ER KANTEN PÅ ET BAGESTE HUS FRI, KAN DU', 'KLATRE OP AD DEN - ELLER HOPPE OP PÅ TAG.'] },
+    ],
+  },
+  {
     title: 'BYFOLK',
     rows: [
       { sprite: 'civ_window', name: 'FOLK I VINDUER', color: '#ffd0a0', pts: '+200-300',

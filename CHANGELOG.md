@@ -9,6 +9,19 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.7.0 – 2026-12-03
+
+### Tilføjet
+- **Huse i to rækker**: bag de forreste huse står en række **højere huse** (op til 10 etager), der delvist er skjult. Man skal smadre det forreste hus for at komme helt ind til huset bagved – slag rammer altid det forreste hus først, og skjulte soldater i den bageste række skyder ikke. En **fri kant** på et bagerste hus kan man klatre op ad, og man kan hoppe op på taget.
+- **Forskellige højder**: de forreste huse er 3-7 etager, de bagerste rager mindst 2 etager op over dem.
+- **Specialbygninger** (1-2 pr. by) med skilt på taget og større bonus, når de vælter:
+  - **HOSPITAL** – førstehjælpskasser i vinduerne (+30 energi). +750.
+  - **RÅDHUS** – klokketårn og stjerner. +1500.
+  - **BAGER** – stribet markise, masser af mad og lagkager. +750.
+  - **HOTEL** – mange gæster, også på toilettet. +750.
+  - **POLITISTATION** – betjente skyder fra vinduerne, og der kommer dobbelt så mange politibiler. +1000.
+- To nye sider i *FJENDER OG BONUSSER* om specialbygninger og husrækkerne.
+
 ## 1.6.1 – 2026-12-03
 
 ### Ændret

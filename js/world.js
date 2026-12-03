@@ -1,6 +1,6 @@
 // world.js – BYKNUSERNE gameplay (GAMEPLAY-agenten)
 // Se KONTRAKT.md. Logisk opløsning 384x216, gaden ved y=196, fast tidsskridt 1/60 s.
-import { drawText } from './sprites.js';
+import { drawText, textWidth } from './sprites.js';
 import { TAUNTS, wrapTaunt } from './taunts.js';
 import { statsFor } from './monsters.js';
 
@@ -94,10 +94,25 @@ function difficulty(L) {
 // ---------------------------------------------------------------------------
 // Byopbygning
 // ---------------------------------------------------------------------------
+// Specialbygninger: facade, skilt, ekstra point når de vælter, og hvad der typisk er i vinduerne
+const SPECIALS = {
+  hospital: { style: 'd', sign: 'HOSPITAL', signBg: '#c8382c', bonus: 750 },
+  townhall: { style: 'a', sign: 'RÅDHUS', signBg: '#6b2830', bonus: 1500 },
+  bakery:   { style: 'c', sign: 'BAGER', signBg: '#c86e45', bonus: 750 },
+  hotel:    { style: 'e', sign: 'HOTEL', signBg: '#33204f', bonus: 750 },
+  police:   { style: 'b', sign: 'POLITI', signBg: '#1e2a4c', bonus: 1000 },
+};
+const SPECIAL_IDS = Object.keys(SPECIALS);
+const MAX_ROWS = 10;            // højeste hus (inkl. tag): toppen ved y = 36
+
+// Byen har to rækker huse: en forreste række og en bageste række med højere huse, der står delvist
+// skjult bag de forreste. Det forreste hus skal smadres, før man kan komme ind til det bagved,
+// men en fri kant på et bagerste hus kan man klatre op ad.
 function buildCity(level, rng) {
+  // --- forreste række (forskellige højder) ---
   let n = clamp(3 + Math.floor((level - 1) / 2) + (rng() < 0.5 ? 1 : 0), 3, 6);
   if (level === 1) n = 3 + (rng() < 0.5 ? 1 : 0);
-  const maxFloors = Math.min(9, 5 + level);
+  const maxFloors = Math.min(7, 4 + level);
   const widths = [];
   for (let i = 0; i < n; i++) widths.push(3 + Math.floor(rng() * 3));
   const margin = 8;
@@ -111,23 +126,53 @@ function buildCity(level, rng) {
   n = widths.length;
   const gap = gapFor(n);
   const slack = W - need();
-  // fordel ekstra plads tilfældigt på n+1 mellemrum
   const weights = []; let ws = 0;
   for (let i = 0; i <= n; i++) { const w = 0.3 + rng(); weights.push(w); ws += w; }
   const extra = weights.map((w) => Math.floor((w / ws) * slack));
-  const buildings = [];
+  const front = [];
   let x = margin + extra[0];
   for (let i = 0; i < n; i++) {
     const cols = widths[i];
-    const floors = 4 + Math.floor(rng() * (maxFloors - 3));
-    const rows = floors + 1; // + tagrække
-    buildings.push(makeBuilding(x, cols, rows, STYLES[Math.floor(rng() * 3)], rng, level));
+    const floors = 3 + Math.floor(rng() * (maxFloors - 2));          // 3..maxFloors etager
+    front.push({ x, cols, rows: floors + 1, layer: 0 });
     x += cols * T + gap + extra[i + 1];
   }
-  return buildings;
+
+  // --- bageste række: højere huse, der står delvist bag de forreste ---
+  const nBack = level === 1 ? 1 + (rng() < 0.5 ? 1 : 0) : 2 + (level >= 4 && rng() < 0.6 ? 1 : 0);
+  const back = [];
+  for (let k = 0; k < nBack; k++) {
+    for (let tries = 0; tries < 30; tries++) {
+      const cols = 3 + Math.floor(rng() * 3);
+      const bx = margin + Math.floor(rng() * (W - 2 * margin - cols * T));
+      // ikke oven i et andet bagerste hus
+      if (back.some((o) => bx < o.x + o.cols * T + 8 && bx + cols * T + 8 > o.x)) continue;
+      // så højt, at det rager mindst 2 etager op over de forreste huse foran det
+      const over = front.filter((f) => bx < f.x + f.cols * T && bx + cols * T > f.x);
+      const tallest = over.reduce((m, f) => Math.max(m, f.rows), 0);
+      if (!over.length && rng() < 0.7) continue;                        // helst delvist bag et forreste hus
+      const rows = clamp(Math.max(tallest + 2, 7) + Math.floor(rng() * 2), 7, MAX_ROWS);
+      back.push({ x: bx, cols, rows, layer: 1 });
+      break;
+    }
+  }
+
+  // --- specialbygninger ---
+  const all = [...back, ...front];
+  const nSpecial = level === 1 ? 1 : 1 + (rng() < 0.6 ? 1 : 0);
+  const ids = SPECIAL_IDS.slice();
+  for (let k = 0; k < nSpecial && ids.length; k++) {
+    const id = ids.splice(Math.floor(rng() * ids.length), 1)[0];
+    const free = all.filter((b) => !b.special && !(id === 'townhall' && b.rows >= MAX_ROWS)); // tårnet skal kunne ses
+    if (free.length) free[Math.floor(rng() * free.length)].special = id;
+  }
+
+  // bageste række først (tegnes bagerst)
+  return all.map((p) => makeBuilding(p.x, p.cols, p.rows,
+    p.special ? SPECIALS[p.special].style : STYLES[Math.floor(rng() * 3)], rng, level, p.special || null, p.layer));
 }
 
-function makeBuilding(x, cols, rows, style, rng, level) {
+function makeBuilding(x, cols, rows, style, rng, level, special = null, layer = 0) {
   const d = difficulty(level);
   const tiles = [];
   const winPattern = rng() < 0.5; // hvert andet felt vindue eller alle
@@ -142,6 +187,13 @@ function makeBuilding(x, cols, rows, style, rng, level) {
       if (kind === 'window') {
         const p = rng();
         let acc = 0;
+        // specialbygninger har deres egne typiske beboere
+        const sp = special === 'hospital' ? (p < 0.14 ? 'medic' : p < 0.26 ? 'civ' : null)
+          : special === 'bakery' ? (p < 0.16 ? 'food' : p < 0.28 ? 'cake' : null)
+          : special === 'hotel' ? (p < 0.2 ? 'civ' : p < 0.3 ? 'toilet' : null)
+          : special === 'townhall' ? (p < 0.06 ? 'star' : null)
+          : special === 'police' ? (p < 0.12 ? 'cop' : null) : null;
+        if (sp) { t.content = sp; if (sp === 'cop') t.fireT = 60 + Math.floor(rng() * 120); row.push(t); continue; }
         if (p < (acc += 0.10)) t.content = 'civ';
         else if (p < (acc += 0.05)) t.content = 'food';
         else if (p < (acc += d.bomb)) t.content = 'bomb';
@@ -161,6 +213,7 @@ function makeBuilding(x, cols, rows, style, rng, level) {
   return {
     x, cols, rows, w: cols * T, top: GROUND - rows * T, style, tiles,
     holes: 0, total: cols * rows, state: 'standing', sink: 0, lastHitBy: -1,
+    layer, special, bonus: special ? SPECIALS[special].bonus : 500,
   };
 }
 
@@ -319,8 +372,19 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   // ---------------- bygninger ----------------
   const standing = (b) => b && b.state === 'standing';
 
+  // forreste række først: et stående forreste hus dækker for huset bagved
+  const frontFirst = [...buildings].sort((a, b) => a.layer - b.layer);
+  /** Er punktet (x, y) skjult bag et stående hus i forreste række? */
+  function covered(x, y) {
+    for (const f of buildings) {
+      if (f.layer !== 0 || !standing(f)) continue;
+      if (x >= f.x && x < f.x + f.w && y >= f.top && y < GROUND) return true;
+    }
+    return false;
+  }
+
   function tileAt(x, y) {
-    for (const b of buildings) {
+    for (const b of frontFirst) {
       if (!standing(b)) continue;
       if (x >= b.x && x < b.x + b.w && y >= b.top && y < GROUND) {
         const c = Math.floor((x - b.x) / T), r = Math.floor((y - b.top) / T);
@@ -343,7 +407,10 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     ev('collapse');
     world.shake = Math.max(world.shake, 4);
     const m = world.players[b.lastHitBy];
-    if (m) addScore(m, 500, b.x + b.w / 2, b.top - 6);
+    if (m) {
+      addScore(m, b.bonus, b.x + b.w / 2, b.top - 6);
+      if (b.special) floatText(SPECIALS[b.special].sign + ' VÆLTER!', b.x + b.w / 2, b.top - 18, '#ffd84a');
+    }
     for (const row of b.tiles) for (const t of row) t.content = null;
     for (const p of world.players) {
       if (!p) continue;
@@ -371,10 +438,11 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
         // soldater i vinduer skyder
         for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++) {
           const t = b.tiles[r][c];
-          if (t.content !== 'soldier' || t.hole) continue;
+          if ((t.content !== 'soldier' && t.content !== 'cop') || t.hole) continue;
           if (--t.fireT > 0) continue;
           t.fireT = Math.floor(diff.soldierFire * 1.4 * (0.8 + rng() * 0.4));
           const sx = b.x + c * T + 8, sy = b.top + r * T + 10;
+          if (b.layer && covered(sx, sy)) continue;          // skjult bag et forreste hus
           const tg = nearestMonster(sx, sy, 170);
           if (tg) fireAt('bullet', sx, sy, tg.x, tg.y - 14, diff.bulletSpeed, diff.bulletDmg);
         }
@@ -410,8 +478,10 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       if (!standing(b) || m.onRoof === b) continue;
       if (m.y <= b.top + 6 || m.y > GROUND) continue;
       const dl = Math.abs(m.x - b.x), dr = Math.abs(m.x - (b.x + b.w));
-      if (dl < bd) { bd = dl; best = { b, side: -1 }; }
-      if (dr < bd) { bd = dr; best = { b, side: 1 }; }
+      // en kant på et bagerste hus kan kun bruges, hvis den ikke er skjult bag et forreste hus
+      const freeL = !b.layer || !covered(b.x + 1, m.y - 4), freeR = !b.layer || !covered(b.x + b.w - 1, m.y - 4);
+      if (freeL && dl < bd) { bd = dl; best = { b, side: -1 }; }
+      if (freeR && dr < bd) { bd = dr; best = { b, side: 1 }; }
     }
     if (!best) return false;
     if (away && away === best.side) return false;
@@ -429,8 +499,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   function tryClimbDown(m) {
     const b = m.onRoof;
     if (!standing(b)) return false;
-    if (Math.abs(m.x - b.x) <= 10) { attachClimb(m, b, -1, b.top + 18); return true; }
-    if (Math.abs(m.x - (b.x + b.w)) <= 10) { attachClimb(m, b, 1, b.top + 18); return true; }
+    if (Math.abs(m.x - b.x) <= 10 && (!b.layer || !covered(b.x + 1, b.top + 18))) { attachClimb(m, b, -1, b.top + 18); return true; }
+    if (Math.abs(m.x - (b.x + b.w)) <= 10 && (!b.layer || !covered(b.x + b.w - 1, b.top + 18))) { attachClimb(m, b, 1, b.top + 18); return true; }
     return false;
   }
 
@@ -588,6 +658,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
             m.y = b.top; m.x = m.side < 0 ? b.x + 8 : b.x + b.w - 8;
             m.state = 'ground'; m.onRoof = b; m.climbB = null;
           }
+        } else if (inp.down && b.layer && covered(m.side < 0 ? b.x + 1 : b.x + b.w - 1, m.y + 2)) {
+          fall(m);
         } else if (inp.down) {
           m.y += CLIMB * m.st.climb; m.climbMoving = true;
           if (m.y >= GROUND) { m.y = GROUND; m.state = 'ground'; m.climbB = null; }
@@ -787,7 +859,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     m.eatTimer = 18; m.punchTimer = 0;
     switch (what) {
       case 'civ': heal(m, 12); addScore(m, 200, x, y - 6); ev('eat'); break;
-      case 'soldier': heal(m, 8); addScore(m, 100, x, y - 6); ev('eat'); break;
+      case 'soldier': case 'cop': heal(m, 8); addScore(m, 100, x, y - 6); ev('eat'); break;
+      case 'medic': heal(m, 30); addScore(m, 100, x, y - 6); floatText('AHH!', x, y - 16, '#7dff7d'); ev('eat'); break;
       case 'food': heal(m, 20); addScore(m, 100, x, y - 6); ev('eat'); break;
       case 'cake': heal(m, 25); addScore(m, 150, x, y - 6); floatText('NAM!', x, y - 16, '#ffb36b'); ev('eat'); break;
       case 'star': addScore(m, 1000, x, y - 6); ev('star'); break;
@@ -903,6 +976,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
         timers.soldier = Math.floor(diff.soldierEvery * (0.7 + rng() * 0.6));
         if (soldiers.filter((x) => !x.cop).length < diff.soldierMax) spawnSoldier();
       }
+      // en stående politistation sender politibiler dobbelt så tit
+      if (buildings.some((b) => b.special === 'police' && standing(b))) timers.police--;
       if (--timers.police <= 0) {
         timers.police = Math.floor(diff.policeEvery * (0.7 + rng() * 0.6));
         if (cars.length < diff.policeMax) spawnPoliceCar();
@@ -1103,16 +1178,25 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
           sp.draw(ctx, key, 0, x, y + T);
           if (!t.hole && t.kind !== 'window' && t.hp < t.maxHp) sp.draw(ctx, `bld_${s}_crack`, 0, x, y + T);
           if (!t.hole && t.content) {
-            const vis = t.broken || ['civ', 'soldier', 'toilet', 'cat', 'tv'].includes(t.content);
+            const vis = t.broken || ['civ', 'soldier', 'cop', 'toilet', 'cat', 'tv'].includes(t.content);
             if (vis) {
               if (t.content === 'civ') sp.draw(ctx, 'civ_window', (frame >> 4) + c, x, y + T - 1);
               else if (WIN_SPRITE[t.content]) sp.draw(ctx, WIN_SPRITE[t.content], (frame >> 5) + c, x, y + T - 1);
-              else if (t.content === 'soldier') sp.draw(ctx, 'soldier_shoot', 0, x, y + T - 1, { flip: nearestSide(x) < 0 });
+              else if (t.content === 'soldier' || t.content === 'cop') sp.draw(ctx, t.content === 'cop' ? 'police_shoot' : 'soldier_shoot', 0, x, y + T - 1, { flip: nearestSide(x) < 0 });
               else sp.draw(ctx, `item_${t.content}`, 0, x, y + T - 2);
             }
           }
         }
       }
+      if (b.layer) {
+        // bageste række: lidt mørkere, så den ser ud til at stå længere væk (kun selve huset)
+        const yTop = Math.round(b.top + b.sink);
+        if (yTop < GROUND) {
+          ctx.fillStyle = 'rgba(16,12,40,0.28)';
+          ctx.fillRect(b.x + jx, yTop, b.w, GROUND - yTop);
+        }
+      }
+      if (b.special) drawSpecial(ctx, b, jx);
     }
 
     // gade
@@ -1168,6 +1252,51 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     for (const t of texts) drawText(ctx, t.text, Math.round(t.x), Math.round(t.y), { color: t.color, align: 'center' });
   }
 
+  /** Skilt, klokketårn og markise på specialbygninger. */
+  function drawSpecial(ctx, b, jx) {
+    const info = SPECIALS[b.special];
+    const yTop = Math.round(b.top + b.sink);
+    if (yTop >= GROUND) return;
+    const cx = Math.round(b.x + b.w / 2 + jx);
+    const k = '#1b1424';
+    if (b.special === 'townhall') {
+      // klokketårn med ur og spir
+      const tx = cx - 8, ty = yTop - 26;
+      ctx.fillStyle = k; ctx.fillRect(tx - 1, ty - 1, 18, 19);
+      ctx.fillStyle = '#9a4733'; ctx.fillRect(tx, ty, 16, 17);
+      ctx.fillStyle = '#c86e45'; ctx.fillRect(tx, ty, 2, 17);
+      ctx.fillStyle = k; ctx.fillRect(cx - 5, ty + 3, 10, 10);
+      ctx.fillStyle = '#f6f1e7'; ctx.fillRect(cx - 4, ty + 4, 8, 8);
+      ctx.fillStyle = k; ctx.fillRect(cx, ty + 5, 1, 4); ctx.fillRect(cx, ty + 8, 3, 1);   // visere
+      for (let i = 0; i < 5; i++) { ctx.fillStyle = i ? '#6b2830' : k; ctx.fillRect(cx - 5 + i, ty - 2 - i, 10 - 2 * i, 1); }
+      ctx.fillStyle = '#ffd23f'; ctx.fillRect(cx - 1, ty - 9, 2, 3);
+    }
+    if (b.special === 'bakery') {
+      // stribet markise over butikken i stueetagen
+      const ay = GROUND - T + Math.round(b.sink) - 4;
+      if (ay < GROUND) {
+        ctx.fillStyle = k; ctx.fillRect(b.x + jx - 3, ay - 1, b.w + 6, 7);
+        for (let x = 0; x < b.w + 4; x += 4) {
+          ctx.fillStyle = (x / 4) % 2 ? '#f6f1e7' : '#c8382c';
+          ctx.fillRect(b.x + jx - 2 + x, ay, 4, 5);
+        }
+      }
+    }
+    // skilt på taget
+    const label = info.sign;
+    const w = textWidth(label) + 6, sy = yTop - 9;
+    ctx.fillStyle = k; ctx.fillRect(cx - (w >> 1) - 1, sy - 1, w + 2, 10);
+    ctx.fillStyle = info.signBg; ctx.fillRect(cx - (w >> 1), sy, w, 8);
+    if (b.special === 'hospital') { ctx.fillStyle = '#f6f1e7'; ctx.fillRect(cx - (w >> 1), sy, w, 8); }
+    drawText(ctx, label, cx, sy + 1, { color: b.special === 'hospital' ? '#c8382c' : b.special === 'hotel' ? '#ffd23f' : '#f6f1e7', align: 'center', shadow: false });
+    if (b.special === 'police') {
+      // blinkende blå/rødt lys på skiltet
+      const on = (frame >> 4) % 2;
+      ctx.fillStyle = on ? '#5c9bd8' : '#c8382c'; ctx.fillRect(cx - (w >> 1) - 3, sy + 2, 2, 4);
+      ctx.fillStyle = on ? '#c8382c' : '#5c9bd8'; ctx.fillRect(cx + (w >> 1) + 1, sy + 2, 2, 4);
+    }
+  }
+
   function nearestSide(x) {
     const m = nearestMonster(x, 100);
     return m ? Math.sign(m.x - x) || 1 : 1;
@@ -1177,6 +1306,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   world.__debugCiv = (x) => civs.push({ x, y: GROUND, vx: 0.01, animT: 0 });
   world.__flyers = () => flyers;
   world.__cars = () => cars;
+  world.__covered = (x, y) => covered(x, y);
+  world.__tryClimb = (m, away) => tryClimb(m, away);
   world.__soldiers = () => soldiers;
   world.__civs = () => civs;
   return world;

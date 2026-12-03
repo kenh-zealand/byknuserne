@@ -123,6 +123,13 @@ OpenGameArt. Originalerne ligger i det fælles bibliotek `~/game-assets`. Se `CR
 Titelmenuen har en oversigt over alle fjender, bonusser og pointregler (*FJENDER OG BONUSSER*), fordelt på flere sider.
 Teksten står i `js/guide.js` – ret den, hvis reglerne i `js/world.js` ændres.
 
+## Byen
+
+Hver by har en forreste række huse i forskellige højder og en bageste række med højere huse, der delvist står bag dem.
+Slag rammer altid det forreste hus; en fri kant på et bagerste hus kan man klatre op ad. 1-2 huse pr. by er
+**specialbygninger** (hospital, rådhus, bager, hotel, politistation) med eget skilt, egne vinduesbeboere og større bonus.
+Det hele står i `buildCity`/`SPECIALS` i `js/world.js`.
+
 ## Highscores
 
 Kommer man på top 10 efter GAME OVER, skriver man sit navn. Med tastatur skriver man bare og trykker Enter;

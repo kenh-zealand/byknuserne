@@ -967,6 +967,74 @@ const SMALL = {
     '.FFFFFFF..',
     'jjjjjjjjj.',
   ]],
+  // førstehjælpskasse (hospitalets vinduer)
+  item_medic: [[
+    '...jjjj...',
+    '..j....j..',
+    'wwwwwwwwww',
+    'wwwwrrwwww',
+    'wwwwrrwwww',
+    'wwrrrrrrww',
+    'wwwwrrwwww',
+    'wwwwrrwwww',
+    'jjjjjjjjjj',
+  ]],
+  // ikoner til oversigten over specialbygninger
+  icon_hospital: [[
+    '.wwwwwwwww.',
+    'wwwwrrrwwww',
+    'wwwwrrrwwww',
+    'wwrrrrrrrww',
+    'wwrrrrrrrww',
+    'wwrrrrrrrww',
+    'wwwwrrrwwww',
+    'wwwwrrrwwww',
+    '.wwwwwwwww.',
+  ]],
+  icon_townhall: [[
+    '.....r.....',
+    '....rrr....',
+    '...eeeee...',
+    '...ewwwe...',
+    '...ewkwe...',
+    '...ewwwe...',
+    '.eeeeeeeee.',
+    '.ecfecfecf.',
+    '.eeeeeeeee.',
+    '.ecfecfecf.',
+    'jjjjjjjjjjj',
+  ]],
+  icon_bakery: [[
+    'rwrwrwrwrwr',
+    'rwrwrwrwrwr',
+    '.SSSSSSSSS.',
+    '..........',
+    '..FFF.FFF..',
+    '.FSSFFSSF..',
+    '.FSSSSSSF..',
+    '..FFFFFF...',
+  ]],
+  icon_hotel: [[
+    'yyyyyyyyyyy',
+    'yPPPPPPPPPy',
+    'yPqPPPPPqPy',
+    'yPqPPPPPqPy',
+    'yPqqqqqqqPy',
+    'yPqPPPPPqPy',
+    'yPqPPPPPqPy',
+    'yPPPPPPPPPy',
+    'yyyyyyyyyyy',
+  ]],
+  icon_police: [[
+    '....rB....',
+    '...bbbb...',
+    '..bBBBBb..',
+    '.bByyyyBb.',
+    '.bBy..yBb.',
+    '.bByyyyBb.',
+    '..bBBBBb..',
+    '...bbbb...',
+  ]],
   bullet: [['Yy', 'yo']],
   shell: [['.jj.', 'jiih', 'jihg', '.hg.']],
   rocket: [[
@@ -1106,6 +1174,10 @@ const STYLES = {
   b: { base: 'i', hi: 'j', lo: 'h', mortar: 'h', frame: 'g', frameLo: 'K', sill: 'h', cap: ['h', 'g', 'K'], kind: 'panel' },
   // c: sandsten/puds, grønne rammer
   c: { base: 'F', hi: 'w', lo: 'S', mortar: 'S', frame: 'm', frameLo: 'G', sill: 'w', cap: ['n', 'm', 'G'], kind: 'stucco' },
+  // d: hvid hospitalsfacade, blå rammer
+  d: { base: 'w', hi: 'w', lo: 'j', mortar: 'j', frame: 'B', frameLo: 'b', sill: 'j', cap: ['j', 'i', 'h'], kind: 'panel' },
+  // e: fint hotel – lilla puds med guldrammer
+  e: { base: 'p', hi: 'q', lo: 'P', mortar: 'P', frame: 'y', frameLo: 'o', sill: 'y', cap: ['y', 'o', 'd'], kind: 'stucco' },
 };
 
 function wallGrid(s, seed) {
