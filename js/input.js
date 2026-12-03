@@ -4,11 +4,11 @@
 // (tryk der både trykkes og slippes mellem to polls går ikke tabt).
 
 const KEYMAP = [
-  { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], punch: ['KeyF'], jump: ['KeyG'] },
-  { left: ['KeyJ'], right: ['KeyL'], up: ['KeyI'], down: ['KeyK'], punch: ['KeyO'], jump: ['KeyP'] },
+  { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], punch: ['KeyF'], jump: [] },
+  { left: ['KeyJ'], right: ['KeyL'], up: ['KeyI'], down: ['KeyK'], punch: ['KeyO'], jump: [] },
   {
     left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'],
-    punch: ['Numpad1', 'Period'], jump: ['Numpad2', 'Slash'],
+    punch: ['Numpad1', 'Period'], jump: [], // hop = op (dobbelttryk op / op + til siden)
   },
 ];
 const START_KEYS = ['Enter', 'NumpadEnter'];

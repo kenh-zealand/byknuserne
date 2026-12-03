@@ -450,6 +450,10 @@ function startGuest(code) {
         net.slot = m.slot;
       } else if (m.t === 'defs') {
         net.player.define(m.list || []);
+      } else if (m.t === 'error' && m.code === 'kicked' && m.msg === 'DU HAR FORLADT SPILLET') {
+        // gæsten valgte selv "afslut til menuen" i pausen
+        closeNet();
+        setState('title');
       } else if (m.t === 'error') {
         if (g.state === 'join') {
           // fx forkert kode: bliv på indtastningsskærmen
@@ -555,13 +559,13 @@ function updateSelect(inp) {
       continue;
     }
     if (c.ready) {
-      if (k.jumpPressed) { c.ready = false; sfx('select'); }
+      if (k.downPressed || k.jumpPressed) { c.ready = false; sfx('select'); }
       continue;
     }
     if (k.leftPressed) { c.idx = (c.idx + MONSTERS.length - 1) % MONSTERS.length; sfx('select'); }
     if (k.rightPressed) { c.idx = (c.idx + 1) % MONSTERS.length; sfx('select'); }
     if (k.punchPressed) { c.ready = true; sfx('star'); }
-    else if (k.jumpPressed) { c.joined = false; sfx('select'); }
+    else if (k.downPressed || k.jumpPressed) { c.joined = false; sfx('select'); }
   }
   if (inp[0].startPressed) {
     if (!sel.some((c) => c.joined)) { sel[0].joined = true; sfx('join'); }
@@ -583,6 +587,7 @@ function updateGame(inp) {
   const w = g.world;
   if (inp[0].pausePressed || inp[0].startPressed) {
     sfx('select');
+    g.pauseSel = 0;
     setState('pause');
     return;
   }
@@ -628,11 +633,43 @@ function updateGame(inp) {
   }
 }
 
+const PAUSE_MENU = ['FORTSÆT', 'AFSLUT TIL MENUEN'];
+
 function updatePause(inp) {
-  if (g.t > 5 && (inp[0].pausePressed || inp[0].startPressed)) {
-    sfx('select');
-    setState('game');
+  if (g.t <= 5) return;
+  if (inp[0].pausePressed) { sfx('select'); setState('game'); return; }
+  // Alle spillere (også online-gæster) kan styre menuen
+  for (let s = 0; s < 3; s++) {
+    const k = inp[s];
+    if (k.upPressed || k.downPressed) { g.pauseSel = 1 - (g.pauseSel || 0); sfx('select'); return; }
   }
+  let chooser = [0, 1, 2].find((s) => inp[s].punchPressed);
+  if (chooser === undefined) {
+    if (!inp[0].startPressed) return;
+    // Enter er fælles for alle (også gæster), så online kræver "afslut" et tryk på Slå
+    if ((g.pauseSel || 0) === 1 && net.mode === 'host') return;
+    chooser = 0;
+  }
+  sfx('select');
+  if ((g.pauseSel || 0) === 0) { setState('game'); return; }
+  quitToMenu(chooser === undefined ? 0 : chooser);
+}
+
+/** "Afslut til menuen" fra pausen. En online-gæst forlader kun selv spillet. */
+function quitToMenu(slot) {
+  g.pauseSel = 0;
+  if (net.mode === 'host') {
+    const gu = [...net.guests.values()].find((x) => x.slot === slot);
+    if (gu) {
+      net.conn.sendJSON({ t: 'kick', id: gu.id, msg: 'DU HAR FORLADT SPILLET' });
+      guestLeft(gu.id);
+      setState('game');
+      return;
+    }
+    closeNet(); // gæsterne får besked om, at værten er gået
+  }
+  g.world = null;
+  setState('title');
 }
 
 function updateGameOver(inp) {
@@ -818,7 +855,7 @@ function drawTitle() {
   }
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   ctx.fillRect(0, 197, W, 19);
-  text('P1: WASD F G    P2: IJKL O P    P3: PILE 1 2', W / 2, 199, { color: '#ffe', align: 'center' });
+  text('P1: WASD+F    P2: IJKL+O    P3: PILE+NUM1    HOP: OP OP', W / 2, 199, { color: '#ffe', align: 'center' });
   text('ESC PAUSE   M LYD   N MUSIK', W / 2, 208, { color: '#99a', align: 'center' });
 }
 
@@ -866,7 +903,7 @@ function drawSelect() {
       text('KLAR!', cx, 178, { color: '#b8ffb8', scale: 2, align: 'center' });
     } else {
       text('SLÅ: KLAR', cx, 178, { color: blink(15) ? '#fff' : '#888', align: 'center' });
-      text('HOP: TILBAGE', cx, 187, { color: '#777', align: 'center' });
+      text('NED: TILBAGE', cx, 187, { color: '#777', align: 'center' });
     }
   }
   if (sel.goT > 0) {
@@ -919,9 +956,22 @@ function drawPause() {
   drawWorld();
   drawHUD();
   dim(0.6);
-  text('PAUSE', W / 2, 76, { color: '#fff', scale: 4, align: 'center' });
-  if (blink(30)) text('ESC / ENTER FOR AT FORTSÆTTE', W / 2, 120, { color: '#ffd84a', align: 'center' });
-  text('M: LYD ' + (muted ? 'FRA' : 'TIL') + '    N: MUSIK ' + (musicEnabled ? 'TIL' : 'FRA'), W / 2, 136, { color: '#aab', align: 'center' });
+  text('PAUSE', W / 2, 60, { color: '#fff', scale: 4, align: 'center' });
+  PAUSE_MENU.forEach((label, i) => {
+    const on = i === (g.pauseSel || 0);
+    text((on ? '> ' : '  ') + label + (on ? ' <' : '  '), W / 2, 104 + i * 18, { color: on ? '#ffd84a' : '#aab', scale: 2, align: 'center' });
+  });
+  text('OP/NED: VÆLG   SLÅ: OK   ESC: FORTSÆT', W / 2, 150, { color: '#99a', align: 'center' });
+  text('M: LYD ' + (muted ? 'FRA' : 'TIL') + '    N: MUSIK ' + (musicEnabled ? 'TIL' : 'FRA'), W / 2, 162, { color: '#aab', align: 'center' });
+}
+
+function drawRoomCode() {
+  if (!net.code) return;
+  const label = 'RUM: ' + net.code;
+  const w = textWidth(label) + 8;
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(W - w - 2, H - 12, w, 11);
+  text(label, W - w + 2, H - 10, { color: '#ffd84a' });
 }
 
 function drawGameOver() {
@@ -1014,7 +1064,7 @@ function drawJoin() {
     text(net.joinErr, W / 2, 114, { color: '#ff6060', scale: 1, align: 'center' });
   }
   text('ENTER: FORBIND    ESC: TILBAGE', W / 2, 136, { color: '#ffe', align: 'center' });
-  text('DU STYRER MED WASD/PILE + F (SLÅ) OG G (HOP)', W / 2, 150, { color: '#99a', align: 'center' });
+  text('DU STYRER MED WASD/PILE + F (SLÅ). HOP: OP TO GANGE', W / 2, 150, { color: '#99a', align: 'center' });
   text('ELLER EN GAMEPAD', W / 2, 160, { color: '#99a', align: 'center' });
 }
 
@@ -1081,7 +1131,7 @@ function render() {
     case 'guest': drawGuest(); break;
     case 'neterror': drawNetError(); break;
   }
-  if (net.mode === 'host' && ['city', 'game', 'pause', 'gameover'].includes(g.state)) drawToasts();
+  if (net.mode === 'host' && ['city', 'game', 'pause', 'gameover'].includes(g.state)) { drawRoomCode(); drawToasts(); }
   if (DEBUG) {
     text(g.state.toUpperCase() + ' ' + g.fps + ' FPS', W - 2, H - 9, { color: '#0f0', align: 'right' });
   }

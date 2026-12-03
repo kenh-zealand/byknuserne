@@ -386,7 +386,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     return null;
   }
 
-  const DOUBLE_TAP = 14; // frames mellem to op-tryk, der tæller som dobbelttryk
+  const DOUBLE_TAP = 20; // frames (~0,33 s) mellem to op-tryk, der tæller som dobbelttryk
 
   function doJump(m, mx) {
     m.vy = JUMP_V; m.state = 'air'; m.onRoof = null; m.climbB = null;
@@ -479,7 +479,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
         if (dblUp && m.y >= GROUND - 8) {
           // Andet op-tryk lige efter at have grebet fat nede ved jorden: lav det om til et hop
           m.x += m.side * 5; doJump(m, mx);
-        } else if (inp.jumpPressed) {
+        } else if (inp.jumpPressed || dblUp) {
+          // Hop væk fra muren: hop-knap (gamepad) eller dobbelttryk op
           m.state = 'air'; m.climbB = null; m.vy = -3.2; m.vx = m.side * WALK * 1.4;
           m.knockT = 14; m.facing = m.side; ev('jump');
         } else if (mx === m.side) {
