@@ -89,6 +89,19 @@ export const GUIDE_PAGES = [
     ],
   },
   {
+    title: 'KLATRING',
+    rows: [
+      { sprite: 'mon_grus_climb', name: 'KLATRE', color: '#ccd', pts: '',
+        lines: ['GÅ HEN TIL ET HUS OG HOLD OP ELLER NED.', 'SLÅ: SLAG IND I MUREN (OP/NED + SLÅ).'] },
+      { sprite: 'mon_grus_punch', name: 'SLÅ BAGUD', color: '#ccd', pts: '',
+        lines: ['HOLD VÆK FRA MUREN OG SLÅ: SLAG LIGE', 'BAGUD. DU BLIVER HÆNGENDE PÅ MUREN.'] },
+      { sprite: 'mon_grus_jump', name: 'HOP AF MUREN', color: '#ccd', pts: '',
+        lines: ['OP + VÆK FRA MUREN, ELLER TRYK OP TO', 'GANGE. ELLER KLATR HELT NED.'] },
+      { sprite: 'bld_a_roof_l', name: 'NED FRA ET TAG', color: '#ccd', pts: '',
+        lines: ['GÅ UD OVER TAGKANTEN (ELLER TRYK NED VED', 'KANTEN): SÅ GRIBER DU MUREN OG KLATRER.'] },
+    ],
+  },
+  {
     title: 'POINT OG FARER',
     rows: [
       { sprite: 'bld_a_window_broken', name: 'RUDE', color: '#bfe3ff', pts: '+50',

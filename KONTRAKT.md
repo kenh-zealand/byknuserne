@@ -29,6 +29,7 @@ Derefter genopstår det efter 3 sekunder, hvis spilleren har liv tilbage (3 liv 
 | 2       | KeyI/J/K/L       | KeyO     | KeyP      |
 | 3       | Piletaster       | Numpad1 eller Period | Numpad2 eller Slash |
 Hop: dobbelttryk op (inden for 20 frames) eller op + væk fra bygningen; tastaturet har ingen hop-tast.
+På en mur: væk fra muren = kig bagud (man slipper ikke); væk + Slå = slag bagud; op + væk eller dobbelttryk op = hop af. Går man ud over en tagkant, griber man muren (attachClimb).
 Hån: `tauntPressed` → world sætter `player.taunt = { lines, t }` (tekst fra js/taunts.js, højst 2 linjer á 20 tegn); main.js viser den i spillerens HUD-felt, som vokser nedad imens.
 Monsterstyrker: `js/monsters.js` (`statsFor(id)` → walk/climb/jump/armor/fall/punchReady/drain + `traits` til monstervalget). world.js gemmer dem i `player.st`.
 Byen: bygninger har `layer` (0 = forreste, 1 = bageste/højere række, delvist dækket – dækkede kanter kan ikke klatres, slag rammer forreste først) og evt. `special` (hospital/townhall/bakery/hotel/police, se `SPECIALS` i world.js) med `bonus` ved væltning.

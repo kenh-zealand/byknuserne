@@ -45,6 +45,9 @@ Falder man fra mere end ca. 64 px (fx ned fra et tag), giver det faldskade. Vær
 - **Gamepads**: gamepad 1–3 styrer spiller 1–3. Brug d-pad eller venstre stik til bevægelse, A til hop, Y til hån, X eller B til slå, Start til start og Back/Select til pause.
 
 Klatring: Gå hen til en bygning, og hold op eller ned.
+- På muren: **hold væk fra muren** for at kigge bagud, og **slå** for at slå lige bagud – du bliver hængende.
+- **Ned fra muren**: hop af (op + væk fra muren, eller tryk op to gange) – eller klatr helt ned.
+- **Ned fra et tag**: gå ud over tagkanten (eller tryk ned ved kanten), så griber du muren og kan klatre ned.
 
 ## Sådan spiller du
 

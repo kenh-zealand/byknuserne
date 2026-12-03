@@ -518,8 +518,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   function tryClimbDown(m) {
     const b = m.onRoof;
     if (!standing(b)) return false;
-    if (Math.abs(m.x - b.x) <= 10 && (!b.layer || !covered(b.x + 1, b.top + 18))) { attachClimb(m, b, -1, b.top + 18); return true; }
-    if (Math.abs(m.x - (b.x + b.w)) <= 10 && (!b.layer || !covered(b.x + b.w - 1, b.top + 18))) { attachClimb(m, b, 1, b.top + 18); return true; }
+    if (Math.abs(m.x - b.x) <= 12 && (!b.layer || !covered(b.x + 1, b.top + 18))) { attachClimb(m, b, -1, b.top + 18); return true; }
+    if (Math.abs(m.x - (b.x + b.w)) <= 12 && (!b.layer || !covered(b.x + b.w - 1, b.top + 18))) { attachClimb(m, b, 1, b.top + 18); return true; }
     return false;
   }
 
@@ -612,6 +612,11 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       if (inp.up) m.punchDir = 'up';
       else if (inp.down && (m.state !== 'ground' || m.onRoof)) m.punchDir = 'down';
       else m.punchDir = 'side';
+      if (m.state === 'climb') {
+        // på muren: hold væk fra muren + slå = slag lige bagud; ellers slår man ind mod muren
+        const away = (inp.left && m.side < 0) || (inp.right && m.side > 0);
+        m.facing = away && m.punchDir === 'side' ? m.side : -m.side;
+      }
       ev('punch');
     }
 
@@ -628,7 +633,13 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       m.x = clamp(m.x, 8, W - 8);
       if (m.onRoof) {
         const b = m.onRoof;
-        if (!standing(b) || m.x < b.x - 1 || m.x > b.x + b.w + 1) fall(m);
+        if (!standing(b)) fall(m);
+        else if (m.x < b.x - 1 || m.x > b.x + b.w + 1) {
+          // går man ud over tagkanten, griber man fat i muren og kan klatre ned (i stedet for at falde)
+          const side = m.x < b.x ? -1 : 1;
+          if (m.knockT === 0 && (!b.layer || !covered(side < 0 ? b.x + 1 : b.x + b.w - 1, b.top + 18))) attachClimb(m, b, side, b.top + 18);
+          else fall(m);
+        }
         else m.y = b.top;
       } else m.y = GROUND;
       if (m.state === 'ground' && !busy) {
@@ -665,16 +676,18 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       const b = m.climbB;
       if (!standing(b)) { fall(m); return; }
       m.climbMoving = false;
+      if (m.punchTimer === 0 && mx !== m.side) m.facing = -m.side;   // vend tilbage mod muren
       if (!busy) {
         if (dblUp && m.y >= GROUND - 8) {
           // Andet op-tryk lige efter at have grebet fat nede ved jorden: lav det om til et hop
           m.x += m.side * 5; doJump(m, mx);
-        } else if (inp.jumpPressed || dblUp) {
-          // Hop væk fra muren: hop-knap (gamepad) eller dobbelttryk op
+        } else if (inp.jumpPressed || dblUp || (inp.upPressed && mx === m.side)) {
+          // Hop væk fra muren: hop-knap (gamepad), dobbelttryk op eller op + væk fra muren
           m.state = 'air'; m.climbB = null; m.vy = -3.2; m.vx = m.side * WALK * 1.4;
           m.knockT = 14; m.facing = m.side; ev('jump');
         } else if (mx === m.side) {
-          m.facing = m.side; m.vx = m.side * 0.5; fall(m);
+          // væk fra muren: man bliver hængende og kigger bagud (klar til at slå bagud)
+          m.facing = m.side;
         } else if (inp.up) {
           m.y -= CLIMB * m.st.climb; m.climbMoving = true;
           if (m.y <= b.top + 3) {
@@ -1320,7 +1333,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
         if (dir === 'down') dy = 8;
         fr = m.punchTimer > PUNCH_HIT_AT ? 0 : 1;
       }
-      else if (m.state === 'climb') { key = `mon_${id}_climb`; fr = m.climbMoving ? m.animT >> 3 : 0; }
+      else if (m.state === 'climb') { key = `mon_${id}_climb`; fr = m.climbMoving ? m.animT >> 3 : 0; flip = m.side > 0; }  // klatrebilledet vender altid mod muren
       else if (m.state === 'air') key = `mon_${id}_jump`;
       else if (Math.abs(m.vx) > 0.1) { key = `mon_${id}_walk`; fr = m.animT >> 3; }
       else { key = `mon_${id}_idle`; fr = m.animT >> 5; }

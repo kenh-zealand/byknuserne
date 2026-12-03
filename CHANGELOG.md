@@ -9,6 +9,16 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.11.0 – 2026-12-03
+
+### Tilføjet
+- **Slag bagud fra muren**: hold væk fra muren og slå – så slår monsteret lige bagud (fx helikoptere, andre monstre eller huset bagved) og bliver hængende på muren.
+- **Ned fra et tag**: går man ud over tagkanten, griber man fat i muren og kan klatre ned i stedet for at falde (og tage faldskade). Ned-tasten ved kanten virker også (lidt bredere end før).
+- Ny side i *FJENDER OG BONUSSER*: **KLATRING**.
+
+### Ændret
+- **Man slipper ikke længere muren** ved at trykke væk fra den. Man kommer ned ved at **hoppe** (op + væk fra muren, dobbelttryk op eller hop-knappen på gamepad) – eller ved at klatre helt ned.
+
 ## 1.10.1 – 2026-12-03
 
 ### Ændret
