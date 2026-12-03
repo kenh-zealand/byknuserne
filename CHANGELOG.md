@@ -9,6 +9,11 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.6.1 – 2026-12-03
+
+### Ændret
+- Folk **på gaden** bliver nu oftest **sparket** (SPARK! – de flyver langt hen ad gaden) eller **trampet**: spark 40%, tramp 40%, æd 20%. Folk i vinduerne er uændrede (æd, tramp eller slå lige ofte).
+
 ## 1.6.0 – 2026-12-03
 
 ### Tilføjet

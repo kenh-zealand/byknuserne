@@ -660,7 +660,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       if (overlap(rect, { l: c.x - 4, r: c.x + 4, t: c.y - 10, b: c.y })) {
         civs.splice(i, 1);
         if (c.cat) flingCat(m, c.x, c.y - 8);
-        else grabPerson(m, c.x, c.y - 10);
+        else grabPerson(m, c.x, c.y - 10, 0, true);
         hitSomething = true;
         break;
       }
@@ -728,10 +728,17 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
 
   /** Monsteret har fat i en person: æd, tramp eller slå – tilfældigt.
    *  Æde giver mest energi, tramp og slag giver flere point. Tramp kræver fast grund under fødderne. */
-  function grabPerson(m, x, y, bonus = 0) {
+  function grabPerson(m, x, y, bonus = 0, street = false) {
     if (bonus) addScore(m, bonus, x, y - 16);
-    const acts = m.state === 'ground' ? ['eat', 'stomp', 'fling'] : ['eat', 'fling'];
-    const act = acts[Math.floor(rng() * acts.length)];
+    let act;
+    if (street && m.state === 'ground') {
+      // folk på gaden bliver oftest sparket eller trampet: spark 40%, tramp 40%, æd 20%
+      const p = rng();
+      act = p < 0.4 ? 'kick' : p < 0.8 ? 'stomp' : 'eat';
+    } else {
+      const acts = m.state === 'ground' ? ['eat', 'stomp', 'fling'] : ['eat', 'fling'];
+      act = acts[Math.floor(rng() * acts.length)];
+    }
     if (act === 'eat') { eatEffect(m, 'civ', x, y); return; }
     m.punchTimer = 0;
     if (act === 'stomp') {
@@ -739,12 +746,15 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       heal(m, 6); addScore(m, 250, x, y - 6);
       return;
     }
-    // slå personen op i luften
+    // slå personen op i luften – eller spark den langt hen ad gaden
     const dir = m.facing || 1;
-    flyers.push({ x, y, vx: dir * (2 + rng() * 1.2), vy: -3.2 - rng() * 1.3, t: 0 });
+    const kick = act === 'kick';
+    flyers.push(kick
+      ? { x, y, vx: dir * (3.2 + rng() * 1.2), vy: -2 - rng() * 0.8, t: 0 }
+      : { x, y, vx: dir * (2 + rng() * 1.2), vy: -3.2 - rng() * 1.3, t: 0 });
     heal(m, 3); addScore(m, 300, x, y - 6);
     spawnPart('fx_hit', x, y + 4, 2, 0.25);
-    floatText('POW!', x, y - 16, '#ff6bd6');
+    floatText(kick ? 'SPARK!' : 'POW!', x, y - 16, kick ? '#7dd3ff' : '#ff6bd6');
     ev('punch');
   }
 

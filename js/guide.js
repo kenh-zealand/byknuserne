@@ -57,7 +57,7 @@ export const GUIDE_PAGES = [
       { sprite: 'civ_window', name: 'FOLK I VINDUER', color: '#ffd0a0', pts: '+200-300',
         lines: ['SMADR RUDEN OG TAG FAT. MONSTERET ÆDER,', 'TRAMPER ELLER SLÅR - DET ER TILFÆLDIGT.'] },
       { sprite: 'civ_walk', name: 'FOLK PÅ GADEN', color: '#ffd0a0', pts: '+200-300',
-        lines: ['LØBER VÆK. SLÅ DEM - ELLER HOP NED', 'OVEN PÅ DEM: SPLAT! (+6 ENERGI, 250 P.)'] },
+        lines: ['LØBER VÆK. OFTEST SPARK ELLER TRAMP.', 'ELLER HOP NED OVEN PÅ DEM: SPLAT!'] },
       { sprite: 'fx_text_pow', name: 'ÆD / TRAMP / SLÅ', color: '#ff6bd6', pts: '',
         lines: ['ÆD: +12 ENERGI, 200 P.  TRAMP: +6, 250 P.', 'SLÅ: +3 ENERGI, 300 P. (KUN TRAMP PÅ JORD)'] },
     ],
