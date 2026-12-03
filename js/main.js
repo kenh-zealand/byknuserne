@@ -44,7 +44,9 @@ let ctx = realCtx;
 
 function fit() {
   const r = Math.min(window.innerWidth / W, window.innerHeight / H);
-  const s = r >= 1 ? Math.floor(r) : r; // største heltalsfaktor (under 1: skaler ned)
+  // Største heltalsfaktor, så pixels er skarpe. Under 2x (fx indlejret på keha.dk)
+  // fylder vi i stedet rammen ud, så spillet ikke drukner i sorte kanter.
+  const s = r >= 2 ? Math.floor(r) : r;
   canvas.style.width = Math.round(W * s) + 'px';
   canvas.style.height = Math.round(H * s) + 'px';
 }
@@ -969,7 +971,9 @@ function drawLobby() {
     text(net.status || 'VENTER...', W / 2, 52, { color: '#fff', align: 'center' });
   }
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-  text('ADRESSE: ' + location.host.toUpperCase(), W / 2, 92, { color: '#ccd', align: 'center' });
+  // På Cloudflare (også indlejret på keha.dk) er den offentlige adresse keha.dk/byknuserne
+  const shown = location.hostname.endsWith('workers.dev') ? 'KEHA.DK/BYKNUSERNE' : location.host.toUpperCase();
+  text('ADRESSE: ' + shown, W / 2, 92, { color: '#ccd', align: 'center' });
   if (local) text('(VENNER SKAL BRUGE PC\'ENS IP-ADRESSE ELLER EN TUNNEL)', W / 2, 101, { color: '#889', align: 'center' });
 
   const gs = new Map([...net.guests.values()].map((gu) => [gu.slot, gu]));
