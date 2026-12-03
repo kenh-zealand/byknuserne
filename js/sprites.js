@@ -312,11 +312,30 @@ const GRUS_PARTS = prepParts({
 
 // Slag op/ned: den samme knytnæve-arm som slaget til siden, drejet lodret (lys kant mod venstre)
 // (forlænget, så næven når ud over kroppen: se PUNCH_TALL)
+// Egen tegnet lodret arm: kraftig underarm og stor stenknytnæve, så den ikke ligner en tynd stang.
 {
-  const long = stretchY(stretchX(GRUS_PARTS.armPunch, 8, 7), 4, 1);
-  GRUS_PARTS.armSmashDown = flipH(rot90(long));
-  // opad: 5 px kortere end nedad, så armen ikke ser for lang ud over hovedet
-  GRUS_PARTS.armSmashUp = rot90(rot90(rot90(stretchY(stretchX(GRUS_PARTS.armPunch, 8, 2), 4, 1))));
+  const up = parse([
+    '.jjjjjj.',
+    'jiiiiiih',
+    'jiyiiiih',
+    'iiiiioih',
+    'iiiiiihg',
+    'hiiiihhg',
+    '.hhhhhg.',
+    '.jiiihg.',
+    '.iiiohg.',
+    '.iiiihg.',
+    'jiiiiihh',
+    'iiiiiihg',
+    'iiyiiihg',
+    'hiiiihhg',
+    '.hhhggg.',
+  ]);
+  GRUS_PARTS.armSmashUp = up;
+  // nedad: samme arm vendt om (næven nederst), med to ekstra rækker underarm, så næven når ned til fødderne
+  GRUS_PARTS.armSmashDown = flipV(stretchY(up, 8, 2));
+  // spise: kort, bøjet arm – næven løftet op til munden (uden den lange underarm)
+  GRUS_PARTS.armEat = [...GRUS_PARTS.armUp.slice(0, 6), ...GRUS_PARTS.armUp.slice(9)];
 }
 
 function grusLayers(o = {}) {
@@ -326,13 +345,13 @@ function grusLayers(o = {}) {
     head = 'head', hx = 0, hy = 0, tx = 0,
   } = o;
   const L = [];
-  const backPos = { armDown: [20, 13], armUp: [22, 0], armPunch: [14, 12], armSmashDown: [18, 14], armSmashUp: [20, -3] }[back];
+  const backPos = { armDown: [20, 13], armUp: [22, 0], armPunch: [14, 12], armSmashDown: [18, 14], armSmashUp: [20, 0], armEat: [20, 8] }[back];
   L.push([back, backPos[0] + bx, backPos[1] + bob + by, { dark: true }]);
   L.push(['leg', 9 + lx, 24 + ly, { dark: true }]);
   L.push(['leg', 15 + rx, 24 + ry]);
   L.push(['torso', 6 + tx, 13 + bob]);
   L.push([head, 15 + tx + hx, 6 + bob + hy]);
-  const frontPos = { armDown: [11, 14], armUp: [18, 1], armPunch: [13, 14], armSmashDown: [15, 16], armSmashUp: [20, -3] }[front];
+  const frontPos = { armDown: [11, 14], armUp: [18, 1], armPunch: [13, 14], armSmashDown: [16, 15], armSmashUp: [19, 0], armEat: [21, 11] }[front];
   L.push([front, frontPos[0] + fx, frontPos[1] + bob + fy]);
   return L;
 }
@@ -375,8 +394,8 @@ const GRUS_ANIMS = {
   jump: [grusLayers({ back: 'armUp', front: 'armUp', bob: -2, ly: -3, ry: -2, lx: 1, rx: -1, by: 2, fy: 1, hx: -3, hy: 1, fx: -4, bx: -6 })],
   hurt: [grusLayers({ head: 'headHurt', back: 'armUp', bx: -9, by: 3, fx: -6, fy: -1, hx: -2, hy: 1, tx: -1, bob: 1 })],
   eat: [
-    grusLayers({ head: 'headEat', front: 'armUp', fx: 7, fy: 12 }),
-    grusLayers({ head: 'head', front: 'armUp', fx: 5, fy: 10, bob: 1 }),
+    grusLayers({ head: 'headEat', front: 'armEat', fx: 1, fy: 1 }),
+    grusLayers({ head: 'head', front: 'armEat', fx: -1, fy: 0, bob: 1 }),
   ],
 };
 
@@ -680,10 +699,26 @@ const VOLT_PARTS = prepParts({
 });
 VOLT_PARTS.clawUp = rot90(rot90(rot90(VOLT_PARTS.claw)));
 // Slag op/ned: slag-kloen med forlænget arm, drejet lodret (se PUNCH_TALL)
+// Egen tegnet lodret robotarm: leddelt stempel med en gul bolt og en åben klo – kortere og kraftigere end
+// den drejede sidearm, der lignede en tynd stang med en ske.
 {
-  const long = stretchX(VOLT_PARTS.clawPunch, 4, 6);
-  VOLT_PARTS.clawSmashDown = flipH(rot90(long));
-  VOLT_PARTS.clawSmashUp = rot90(rot90(rot90(stretchX(VOLT_PARTS.clawPunch, 4, 2)))); // 4 px kortere
+  const up = parse([
+    '.Qq...Qq.',
+    'Qqp...Qqp',
+    'Qqp...Qqp',
+    'Qqqp.Qqqp',
+    '.Qqqqqqp.',
+    '..Qqqqp..',
+    '...ppp...',
+    '...Qqp...',
+    '...Qqp...',
+    '..QqyqP..',
+    '...Qqp...',
+    '...Qqp...',
+    '...Qqp...',
+  ]);
+  VOLT_PARTS.clawSmashUp = up;
+  VOLT_PARTS.clawSmashDown = flipV(stretchY(up, 8, 2)); // nedad: kloen nederst, lidt længere stempel
 }
 
 function voltLayers(o = {}) {
@@ -693,7 +728,7 @@ function voltLayers(o = {}) {
     eye = 'eye', tx = 0, ant = 0,
   } = o;
   const L = [];
-  const clawPos = { claw: [19, 9], clawOpen: [19, 9], clawUp: [19, 0], clawPunch: [14, 11], clawSmashDown: [16, 14], clawSmashUp: [19, -4] };
+  const clawPos = { claw: [19, 9], clawOpen: [19, 9], clawUp: [19, 0], clawPunch: [14, 11], clawSmashDown: [17, 17], clawSmashUp: [18, 1] };
   const hasArm = (k) => k !== 'clawPunch' && k !== 'clawSmashDown' && k !== 'clawSmashUp';
   // bageste klo + arm (mørk)
   const bp = clawPos[back];

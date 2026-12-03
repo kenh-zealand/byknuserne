@@ -9,6 +9,13 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.10.1 – 2026-12-03
+
+### Ændret
+- **GRUS** har fået en ny, egen tegnet arm til slag op og ned (også under klatring): kort og kraftig med tyk underarm og stor stenknytnæve – før var det sidearmen drejet lodret og strakt ud, så den lignede en lang, tynd stang. Når GRUS spiser, er armen nu bøjet op til munden i stedet for at række helt ned til jorden.
+- **VOLT** har fået en ny lodret robotarm til slag op og ned: kortere, leddelt stempel med gul bolt og åben klo (før en lang, tynd stang med en ske-formet klo).
+- SLIMO er tjekket og uændret – tentaklerne er bøjelige og ser naturlige ud.
+
 ## 1.10.0 – 2026-12-03
 
 ### Tilføjet
