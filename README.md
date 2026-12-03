@@ -118,6 +118,11 @@ OpenGameArt. Originalerne ligger i det fælles bibliotek `~/game-assets`. Se `CR
 - `?synth=1` i adressen tvinger de syntetiske lyde, så du kan sammenligne.
 - Vil du bytte en lyd ud, så læg en ny `.ogg` med samme navn i `assets/sfx/`.
 
+## Fjender og bonusser
+
+Titelmenuen har en oversigt over alle fjender, bonusser og pointregler (*FJENDER OG BONUSSER*), fordelt på flere sider.
+Teksten står i `js/guide.js` – ret den, hvis reglerne i `js/world.js` ændres.
+
 ## Highscores
 
 Kommer man på top 10 efter GAME OVER, skriver man sit navn. Med tastatur skriver man bare og trykker Enter;

@@ -17,6 +17,7 @@ import { VERSION } from './version.js';
 import { statsFor } from './monsters.js';
 import { createHighscores } from './highscores.js';
 import { qualifies, NAME_MAX } from './hsrules.js';
+import { GUIDE_PAGES } from './guide.js';
 import {
   checkServer, openConnection, createRecorder, packFrame, createPlayer,
   encodeInput, decodeInput, mergeInputs, HELD_MASK,
@@ -35,7 +36,7 @@ const MONSTER_INFO = {
 const SLOT_COLORS = ['#ff5a5a', '#5aa8ff', '#ffd84a'];
 const SLOT_KEYS = ['F', 'O', 'NUM1 / .'];
 const MUSIC_STATES = new Set(['title', 'select', 'game', 'lobby', 'join']);
-const MENU = ['SPIL PÅ SAMME PC', 'OPRET ONLINE SPIL', 'DELTAG I ONLINE SPIL', 'HIGHSCORES'];
+const MENU = ['SPIL PÅ SAMME PC', 'OPRET ONLINE SPIL', 'DELTAG I ONLINE SPIL', 'FJENDER OG BONUSSER', 'HIGHSCORES'];
 const NAME_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ0123456789 ';   // arkade-indtastning (op/ned)
 const SEND_INTERVAL = 1000 / 30; // tegne-frames til gæster pr. sekund
 
@@ -249,6 +250,7 @@ function update() {
     case 'gameover': updateGameOver(inp); break;
     case 'hsname': updateNameEntry(inp); break;
     case 'hslist': updateHighscores(inp); break;
+    case 'guide': updateGuide(inp); break;
   }
 }
 
@@ -264,7 +266,8 @@ function updateTitle(inp) {
     setState('select');
     return;
   }
-  if (g.menu === 3) { sfx('select'); openHighscores('title', []); return; }
+  if (g.menu === 3) { sfx('select'); g.guidePage = 0; setState('guide'); return; }
+  if (g.menu === 4) { sfx('select'); openHighscores('title', []); return; }
   if (net.available !== true) { sfx('yuck'); return; }
   sfx('join');
   if (g.menu === 1) startHost();
@@ -761,6 +764,44 @@ function updateHighscores(inp) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Fjender og bonusser (oversigt med flere sider)
+
+function updateGuide(inp) {
+  if (g.t < 10) return;
+  const n = GUIDE_PAGES.length;
+  if (inp.some((k) => k.rightPressed || k.downPressed)) { g.guidePage = (g.guidePage + 1) % n; sfx('select'); }
+  else if (inp.some((k) => k.leftPressed || k.upPressed)) { g.guidePage = (g.guidePage + n - 1) % n; sfx('select'); }
+  else if (inp.some((k) => k.startPressed || k.punchPressed || k.pausePressed)) { sfx('select'); setState('title'); }
+}
+
+function drawGuide() {
+  drawBackdrop('#10183a');
+  dim(0.55);
+  const page = GUIDE_PAGES[g.guidePage] || GUIDE_PAGES[0];
+  text(page.title, W / 2, 6, { color: '#ffd84a', scale: 2, align: 'center' });
+  page.rows.forEach((row, i) => {
+    const y = 26 + i * 41;
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillRect(8, y, W - 16, 38);
+    // billede: små figurer forstørres 2x, så de kan ses
+    const sz = sprites.size(row.sprite);
+    const sc = sz.w <= 16 && sz.h <= 16 ? 2 : 1;
+    drawScaled(row.sprite, g.frame >> 4, 34, y + 19 + Math.round(sz.h * sc / 2), sc);
+    text(row.name, 62, y + 4, { color: row.color });
+    if (row.pts) text(row.pts, W - 14, y + 4, { color: row.pts[0] === '-' ? '#ff6b6b' : '#ffe066', align: 'right' });
+    row.lines.forEach((l, j) => text(l, 62, y + 15 + j * 10, { color: '#ccd' }));
+  });
+  // sidetal og pile
+  const label = 'SIDE ' + (g.guidePage + 1) + '/' + GUIDE_PAGES.length;
+  text(label, W / 2, 193, { color: '#fff', align: 'center' });
+  const hw = textWidth(label) / 2;
+  const bob = blink(20) ? 0 : 1;
+  arrow(W / 2 - hw - 12 + bob, 196, -1, '#fff');
+  arrow(W / 2 + hw + 11 - bob, 196, 1, '#fff');
+  text('VENSTRE/HØJRE: BLA   ENTER: TILBAGE', W / 2, 205, { color: '#99a', align: 'center' });
+}
+
 function drawNameEntry() {
   drawBackdrop('#10183a');
   dim(0.3);
@@ -971,7 +1012,7 @@ function drawTitle() {
 
   if (g.t > 50) {
     MENU.forEach((label, i) => {
-      const y = 88 + i * 18;
+      const y = 84 + i * 15;
       const on = i === g.menu;
       const needsServer = (i === 1 || i === 2) && net.available !== true;
       let col = on ? '#ffd84a' : '#8890b0';
@@ -1265,6 +1306,7 @@ function render() {
     case 'gameover': drawGameOver(); break;
     case 'hsname': drawNameEntry(); break;
     case 'hslist': drawHighscores(); break;
+    case 'guide': drawGuide(); break;
     case 'lobby': drawLobby(); break;
     case 'join': drawJoin(); break;
     case 'guest': drawGuest(); break;
@@ -1355,7 +1397,8 @@ function renderAndSend(now) {
 
 /** Viser tydeligt, at lyden er slået fra (valget huskes i browseren). Tegnes kun lokalt – ikke til online-gæster. */
 function drawMuteBadge() {
-  if (!muted || g.state === 'pause') return;
+  // kun på titelskærmen (øverst) og under spillet (nederst) – menuskærmene har hjælpetekst forneden
+  if (!muted || !['title', 'city', 'game', 'gameover', 'guest'].includes(g.state)) return;
   const label = 'LYD FRA - TRYK M';
   const w = textWidth(label) + 8;
   const y = g.state === 'title' ? 2 : H - 12;   // titelskærmen har hjælpetekst forneden
