@@ -9,6 +9,17 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.5.0 – 2026-12-03
+
+### Tilføjet
+- **Politi** fra dag 1: **politibiler** kører ind med sirene, sætter to **betjente** af og kører igen (tåler 2 slag, +200). Betjente skyder med pistol – sjældnere og svagere end soldater (+100).
+- **Sjove ting i vinduerne**:
+  - **En på toilettet** (UPS!) – som andre folk, men +200 ekstra point.
+  - **Kat** – springer ud af vinduet og stikker af (MIAV!, +150). Kan slås igen på gaden.
+  - **Fjernsyn** – +200 point, men giver et lille stød (BZZT!).
+  - **Lagkage** – gemt bag ruden, +25 energi (NAM!).
+- Siren-lyd og to nye sider i *FJENDER OG BONUSSER* (Politi og Sjove ting i vinduerne).
+
 ## 1.4.0 – 2026-12-03
 
 ### Tilføjet

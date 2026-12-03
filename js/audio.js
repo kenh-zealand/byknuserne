@@ -222,6 +222,12 @@ export function createAudio() {
       tone({ type: 'triangle', f0: noteFreq('C3'), f1: noteFreq('C2'), dur: 1.2, vol: 0.35, at: 1.4 });
       tone({ type: 'pulse', f0: noteFreq('C4'), dur: 1.0, vol: 0.15, at: 1.4, vib: 6, vibRate: 5 });
     },
+    siren() { // politisirene: to toner skiftevis (dæmpet, så den ikke overdøver alt)
+      for (let i = 0; i < 4; i++) {
+        tone({ type: 'square', f0: 950, dur: 0.16, vol: 0.07, at: i * 0.34 });
+        tone({ type: 'square', f0: 720, dur: 0.16, vol: 0.07, at: i * 0.34 + 0.17 });
+      }
+    },
     splat() { // vådt klask (reserve, hvis lydfilen mangler)
       noise({ dur: 0.16, vol: 0.5, filter: 'lowpass', f0: 1800, f1: 200, q: 4 });
       tone({ type: 'sine', f0: 160, f1: 50, dur: 0.12, vol: 0.35 });

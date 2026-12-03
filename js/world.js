@@ -13,6 +13,8 @@ const HB_HALF = 7, HB_H = 26;                 // monster-hitbox (bund-midte)
 // Faldskade: fald under SAFE_FALL px er gratis; derover koster hver pixel FALL_DMG energi (højst FALL_MAX).
 const SAFE_FALL = 64, FALL_DMG = 0.3, FALL_MAX = 35;
 const PUNCH_LEN = 16, PUNCH_HIT_AT = 12;
+// sjove ting i vinduerne (sprite pr. indhold)
+const WIN_SPRITE = { toilet: 'win_toilet', cat: 'win_cat', tv: 'win_tv', cake: 'win_cake' };
 const STOMP_LEN = 18, STOMP_HIT = 9;           // tramp: løft foden i 9 frames, så BANG      // slaget rammer, når timeren passerer 12
 const COLLAPSE_AT = 0.55;                     // andel huller før bygningen vælter
 const RESPAWN_FRAMES = 180;                   // 3 s
@@ -81,6 +83,8 @@ function difficulty(L) {
     heliMax: L >= 3 ? Math.min(1 + Math.floor((L - 3) / 3), 3) : 0,
     heliEvery: Math.max(420, 1000 - L * 50),
     heliFire: Math.max(90, 200 - L * 10),
+    policeMax: L < 3 ? 1 : 2,                              // politibiler ad gangen (fra dag 1)
+    policeEvery: Math.max(480, 1100 - L * 50),
     winSoldier: L >= 2 ? Math.min(0.02 + 0.015 * L, 0.12) : 0,
     bomb: Math.min(0.03 + 0.01 * L, 0.1),
     drain: (0.3 + 0.03 * Math.min(L, 10)) / 60,           // energi pr. frame
@@ -144,6 +148,10 @@ function makeBuilding(x, cols, rows, style, rng, level) {
         else if (p < (acc += 0.02)) t.content = 'star';
         else if (p < (acc += 0.015)) t.content = 'battery';
         else if (p < (acc += d.winSoldier)) t.content = 'soldier';
+        else if (p < (acc += 0.025)) t.content = 'toilet';      // én på toilettet
+        else if (p < (acc += 0.03)) t.content = 'cat';
+        else if (p < (acc += 0.03)) t.content = 'tv';
+        else if (p < (acc += 0.02)) t.content = 'cake';
         t.fireT = 60 + Math.floor(rng() * 120);
       }
       row.push(t);
@@ -167,9 +175,10 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   const buildings = buildCity(level, cityRng);
 
   const soldiers = [], tanks = [], helis = [], civs = [], shots = [], parts = [], texts = [];
-  const flyers = [];   // byfolk, der er slået op i luften (lander og løber væk)
+  const flyers = [];
+  const cars = [];     // politibiler   // byfolk, der er slået op i luften (lander og løber væk)
   const timers = {
-    soldier: 240, tank: 600, heli: 900, winSpawn: 200, civ: 360,
+    soldier: 240, tank: 600, heli: 900, winSpawn: 200, civ: 360, police: 420,
   };
   let completeT = 0;
   let frame = 0;
@@ -359,7 +368,11 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     if (t.kind !== 'window' || t.hole || t.content) return;
     const p = rng();
     if (p < diff.winSoldier * 2) { t.content = 'soldier'; t.fireT = 90; }
-    else if (p < 0.8) t.content = 'civ';
+    else if (p < 0.6) t.content = 'civ';
+    else if (p < 0.67) t.content = 'toilet';
+    else if (p < 0.74) t.content = 'cat';
+    else if (p < 0.8) t.content = 'tv';
+    else if (p < 0.86) t.content = 'cake';
     else if (p < 0.92) t.content = 'food';
     else t.content = 'battery';
   }
@@ -596,6 +609,15 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
         if (k.hp <= 0) { tanks.splice(i, 1); explode(k.x, k.y - 4, false); addScore(m, 100, k.x, k.y - 20); }
       }
     }
+    // politibiler
+    for (let i = cars.length - 1; i >= 0; i--) {
+      const c = cars[i];
+      if (overlap(rect, { l: c.x - 12, r: c.x + 12, t: c.y - 12, b: c.y })) {
+        hitSomething = true; c.hp--; c.flash = 6;
+        spawnPart('fx_hit', c.x, c.y - 6, 2, 0.25);
+        if (c.hp <= 0) { cars.splice(i, 1); explode(c.x, c.y - 4, false); addScore(m, 200, c.x, c.y - 18); }
+      }
+    }
     // helikoptere
     for (let i = helis.length - 1; i >= 0; i--) {
       const h = helis[i];
@@ -610,7 +632,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       const c = civs[i];
       if (overlap(rect, { l: c.x - 4, r: c.x + 4, t: c.y - 10, b: c.y })) {
         civs.splice(i, 1);
-        grabPerson(m, c.x, c.y - 10);
+        if (c.cat) flingCat(m, c.x, c.y - 8);
+        else grabPerson(m, c.x, c.y - 10);
         hitSomething = true;
         break;
       }
@@ -647,7 +670,17 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
         eatEffect(m, 'bomb', tx, ty);
         makeHole(b, tile);
       } else if (what === 'civ') grabPerson(m, tx, ty);
-      else eatEffect(m, what, tx, ty);
+      else if (what === 'toilet') {
+        // fanget med bukserne nede!
+        floatText('UPS!', tx, ty - 22, '#ff9bd6');
+        grabPerson(m, tx, ty, 200);
+      } else if (what === 'cat') flingCat(m, tx, ty);
+      else if (what === 'tv') {
+        addScore(m, 200, tx, ty - 6);
+        floatText('BZZT!', tx, ty - 16, '#aedcf3');
+        spawnPart('fx_hit', tx, ty + 4, 2, 0.25);
+        hurtMonster(m, 4);
+      } else eatEffect(m, what, tx, ty);
       return;
     }
     if (tile.kind === 'window' && !tile.broken) {
@@ -668,7 +701,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
 
   /** Monsteret har fat i en person: æd, tramp eller slå – tilfældigt.
    *  Æde giver mest energi, tramp og slag giver flere point. Tramp kræver fast grund under fødderne. */
-  function grabPerson(m, x, y) {
+  function grabPerson(m, x, y, bonus = 0) {
+    if (bonus) addScore(m, bonus, x, y - 16);
     const acts = m.state === 'ground' ? ['eat', 'stomp', 'fling'] : ['eat', 'fling'];
     const act = acts[Math.floor(rng() * acts.length)];
     if (act === 'eat') { eatEffect(m, 'civ', x, y); return; }
@@ -687,6 +721,15 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     ev('punch');
   }
 
+  /** Katten springer ud af vinduet, lander på benene og stikker af. */
+  function flingCat(m, x, y) {
+    const dir = m.facing || 1;
+    flyers.push({ x, y, vx: dir * (1.2 + rng() * 0.8), vy: -2.5 - rng(), t: 0, cat: true });
+    addScore(m, 150, x, y - 6);
+    floatText('MIAV!', x, y - 16, '#ffb347');
+    ev('star');
+  }
+
   function updateFlyers() {
     for (let i = flyers.length - 1; i >= 0; i--) {
       const f = flyers[i];
@@ -697,7 +740,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
         // lander på numsen og løber væk
         const y = roof ? roof.top : GROUND;
         spawnPart('fx_dust', f.x, y + 2, 4, 0.35);
-        if (!roof && civs.length < 8) civs.push({ x: f.x, y: GROUND, vx: Math.sign(f.vx) * 0.9, animT: 0 });
+        if (!roof && civs.length < 8) civs.push({ x: f.x, y: GROUND, vx: Math.sign(f.vx) * (f.cat ? 1.6 : 0.9), animT: 0, cat: !!f.cat });
         flyers.splice(i, 1);
       }
     }
@@ -709,6 +752,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       case 'civ': heal(m, 12); addScore(m, 200, x, y - 6); ev('eat'); break;
       case 'soldier': heal(m, 8); addScore(m, 100, x, y - 6); ev('eat'); break;
       case 'food': heal(m, 20); addScore(m, 100, x, y - 6); ev('eat'); break;
+      case 'cake': heal(m, 25); addScore(m, 150, x, y - 6); floatText('NAM!', x, y - 16, '#ffb36b'); ev('eat'); break;
       case 'star': addScore(m, 1000, x, y - 6); ev('star'); break;
       case 'battery': m.health = 100; addScore(m, 100, x, y - 6); floatText('FULD ENERGI!', x, y - 16, '#7dff7d'); ev('eat'); break;
       case 'bomb':
@@ -732,6 +776,41 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       fireT: Math.floor(diff.soldierFire * (0.6 + rng() * 0.6)), shootAnim: 0, animT: 0, leaving: false,
     });
   }
+  /** Politibil: kører ind med sirene, sætter to betjente af og kører igen. */
+  function spawnPoliceCar() {
+    const fromLeft = rng() < 0.5;
+    cars.push({
+      x: fromLeft ? -20 : W + 20, y: GROUND, face: fromLeft ? 1 : -1, state: 'in',
+      stopX: fromLeft ? 30 + rng() * 90 : W - 30 - rng() * 90, t: 0, hp: 2, flash: 0, animT: 0,
+    });
+    ev('siren');
+  }
+  function spawnCop(x, face) {
+    soldiers.push({
+      x, y: GROUND, vx: 0, face, keep: 45 + rng() * 60, state: 'walk', cop: true,
+      fireT: 40 + Math.floor(rng() * 60), shootAnim: 0, animT: 0, leaving: false,
+    });
+  }
+  function updateCars(spawning) {
+    for (let i = cars.length - 1; i >= 0; i--) {
+      const c = cars[i];
+      c.animT++; if (c.flash > 0) c.flash--;
+      if (c.state === 'in') {
+        c.x += c.face * 1.6;
+        if ((c.face > 0 && c.x >= c.stopX) || (c.face < 0 && c.x <= c.stopX)) {
+          c.state = 'park'; c.t = 0;
+          if (spawning) { spawnCop(c.x - c.face * 8, c.face); spawnCop(c.x + c.face * 6, c.face); }
+          spawnPart('fx_dust', c.x - c.face * 12, c.y, 4, 0.3);
+        }
+      } else if (c.state === 'park') {
+        if (++c.t > 240 || !spawning) { c.state = 'out'; c.face = -c.face; }
+      } else {
+        c.x += c.face * 1.8;
+        if (c.x < -30 || c.x > W + 30) cars.splice(i, 1);
+      }
+    }
+  }
+
   function spawnTank() {
     const fromLeft = rng() < 0.5;
     tanks.push({
@@ -785,7 +864,11 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     if (spawning) {
       if (--timers.soldier <= 0) {
         timers.soldier = Math.floor(diff.soldierEvery * (0.7 + rng() * 0.6));
-        if (soldiers.length < diff.soldierMax) spawnSoldier();
+        if (soldiers.filter((x) => !x.cop).length < diff.soldierMax) spawnSoldier();
+      }
+      if (--timers.police <= 0) {
+        timers.police = Math.floor(diff.policeEvery * (0.7 + rng() * 0.6));
+        if (cars.length < diff.policeMax) spawnPoliceCar();
       }
       if (diff.tankMax > 0 && --timers.tank <= 0) {
         timers.tank = Math.floor(diff.tankEvery * (0.7 + rng() * 0.6));
@@ -803,7 +886,9 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       }
     }
 
-    // soldater
+    updateCars(spawning);
+
+    // soldater og betjente
     for (let i = soldiers.length - 1; i >= 0; i--) {
       const s = soldiers[i];
       s.animT++;
@@ -822,9 +907,10 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
         else {
           s.state = 'aim';
           if (--s.fireT <= 0) {
-            s.fireT = Math.floor(diff.soldierFire * (0.8 + rng() * 0.4));
+            // betjente har pistol: skyder lidt sjældnere og svagere end soldater
+            s.fireT = Math.floor(diff.soldierFire * (s.cop ? 1.25 : 1) * (0.8 + rng() * 0.4));
             s.shootAnim = 10;
-            fireAt('bullet', s.x + s.face * 4, s.y - 8, tg.x, tg.y - 14, diff.bulletSpeed, diff.bulletDmg);
+            fireAt('bullet', s.x + s.face * 4, s.y - 8, tg.x, tg.y - 14, diff.bulletSpeed, diff.bulletDmg * (s.cop ? 0.8 : 1));
           }
         }
       }
@@ -980,9 +1066,10 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
           sp.draw(ctx, key, 0, x, y + T);
           if (!t.hole && t.kind !== 'window' && t.hp < t.maxHp) sp.draw(ctx, `bld_${s}_crack`, 0, x, y + T);
           if (!t.hole && t.content) {
-            const vis = t.content === 'civ' || t.content === 'soldier' || t.broken;
+            const vis = t.broken || ['civ', 'soldier', 'toilet', 'cat', 'tv'].includes(t.content);
             if (vis) {
               if (t.content === 'civ') sp.draw(ctx, 'civ_window', (frame >> 4) + c, x, y + T - 1);
+              else if (WIN_SPRITE[t.content]) sp.draw(ctx, WIN_SPRITE[t.content], (frame >> 5) + c, x, y + T - 1);
               else if (t.content === 'soldier') sp.draw(ctx, 'soldier_shoot', 0, x, y + T - 1, { flip: nearestSide(x) < 0 });
               else sp.draw(ctx, `item_${t.content}`, 0, x, y + T - 2);
             }
@@ -999,11 +1086,13 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       for (let i = 0; i < n; i++) sp.draw(ctx, 'rubble', 0, Math.round(b.x + (b.w * (i + 0.5)) / n), GROUND + 3);
     }
 
-    for (const c of civs) sp.draw(ctx, 'civ_walk', c.animT >> 3, Math.round(c.x), c.y, { flip: c.vx < 0 });
-    for (const f of flyers) sp.draw(ctx, 'civ_walk', 0, Math.round(f.x), Math.round(f.y) + 5, { flip: ((f.t >> 2) & 1) === 1 }); // snurrer
+    for (const c of civs) sp.draw(ctx, c.cat ? 'win_cat' : 'civ_walk', c.animT >> 3, Math.round(c.x), c.y, { flip: c.vx < 0 });
+    for (const f of flyers) sp.draw(ctx, f.cat ? 'win_cat' : 'civ_walk', 0, Math.round(f.x), Math.round(f.y) + 5, { flip: ((f.t >> 2) & 1) === 1 }); // snurrer
+    for (const c of cars) sp.draw(ctx, 'police_car', c.animT >> 3, Math.round(c.x), c.y, { flip: c.face < 0, alpha: c.flash > 0 && c.flash % 2 ? 0.5 : 1 });
     for (const s of soldiers) {
-      if (s.state === 'aim' && s.shootAnim > 0) sp.draw(ctx, 'soldier_shoot', 0, Math.round(s.x), s.y, { flip: s.face < 0 });
-      else sp.draw(ctx, 'soldier_walk', s.state === 'walk' ? s.animT >> 3 : 0, Math.round(s.x), s.y, { flip: s.face < 0 });
+      const who = s.cop ? 'police' : 'soldier';
+      if (s.state === 'aim' && s.shootAnim > 0) sp.draw(ctx, who + '_shoot', 0, Math.round(s.x), s.y, { flip: s.face < 0 });
+      else sp.draw(ctx, who + '_walk', s.state === 'walk' ? s.animT >> 3 : 0, Math.round(s.x), s.y, { flip: s.face < 0 });
     }
     for (const k of tanks) sp.draw(ctx, 'tank', k.animT >> 3, Math.round(k.x), k.y, { flip: k.face < 0, alpha: k.flash > 0 && k.flash % 2 ? 0.5 : 1 });
 
@@ -1050,5 +1139,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   // Testkroge (bruges kun af automatiske tests)
   world.__debugCiv = (x) => civs.push({ x, y: GROUND, vx: 0.01, animT: 0 });
   world.__flyers = () => flyers;
+  world.__cars = () => cars;
+  world.__soldiers = () => soldiers;
+  world.__civs = () => civs;
   return world;
 }

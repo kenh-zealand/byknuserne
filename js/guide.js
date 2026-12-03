@@ -17,6 +17,15 @@ export const GUIDE_PAGES = [
     ],
   },
   {
+    title: 'POLITI',
+    rows: [
+      { sprite: 'police_car', name: 'POLITIBIL', color: '#8fb8ff', pts: '+200',
+        lines: ['KOMMER MED SIRENE OG SÆTTER TO BETJENTE', 'AF. TÅLER 2 SLAG.'] },
+      { sprite: 'police_shoot', name: 'BETJENT', color: '#8fb8ff', pts: '+100',
+        lines: ['SKYDER MED PISTOL - SJÆLDNERE OG SVAGERE', 'END SOLDATER. ÉT SLAG (+3 ENERGI).'] },
+    ],
+  },
+  {
     title: 'BONUSSER I VINDUERNE',
     rows: [
       { sprite: 'item_food', name: 'MAD', color: '#ffb36b', pts: '+100',
@@ -27,6 +36,19 @@ export const GUIDE_PAGES = [
         lines: ['MASSER AF POINT.', 'MEGET SJÆLDEN.'] },
       { sprite: 'item_bomb', name: 'BOMBE', color: '#ff6b6b', pts: '-20 ENERGI',
         lines: ['SPRINGER I LUFTEN, HVIS DU SPISER DEN.', 'FLERE BOMBER JO LÆNGERE DU KOMMER.'] },
+    ],
+  },
+  {
+    title: 'SJOVE TING I VINDUERNE',
+    rows: [
+      { sprite: 'win_toilet', name: 'PÅ TOILETTET', color: '#ff9bd6', pts: '+400-500',
+        lines: ['UPS! FANGET MED BUKSERNE NEDE.', 'SOM ANDRE FOLK, MEN +200 EKSTRA POINT.'] },
+      { sprite: 'win_cat', name: 'KAT', color: '#ffb347', pts: '+150',
+        lines: ['SPRINGER UD AF VINDUET OG STIKKER AF.', 'MIAV! SLÅ DEN IGEN PÅ GADEN.'] },
+      { sprite: 'win_tv', name: 'FJERNSYN', color: '#aedcf3', pts: '+200',
+        lines: ['GIVER POINT - MEN OGSÅ ET LILLE STØD', '(LIDT SKADE). BZZT!'] },
+      { sprite: 'win_cake', name: 'LAGKAGE', color: '#ffb36b', pts: '+150',
+        lines: ['GEMT BAG RUDEN. NAM!', '+25 ENERGI.'] },
     ],
   },
   {
