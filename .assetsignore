@@ -1,0 +1,11 @@
+.git
+.wrangler
+node_modules
+worker
+server.js
+wrangler.jsonc
+*.md
+ASSET_MANIFEST.json
+.gitignore
+.assetsignore
+*.log

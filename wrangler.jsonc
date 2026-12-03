@@ -1,0 +1,10 @@
+{
+  // Byknuserne på Cloudflare: spillets filer som static assets + online-rum i en Durable Object.
+  // Deploy: npx wrangler deploy   ·   Lokal test: npx wrangler dev
+  "name": "byknuserne",
+  "main": "worker/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": ".", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby"] }]
+}
