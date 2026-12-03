@@ -9,6 +9,12 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.1.1 – 2026-12-03
+
+### Rettet
+- Når lyden er slået fra med **M**, står der nu **LYD FRA - TRYK M** nederst til venstre. Valget huskes i browseren, så før kunne lyden virke "forsvundet" uden forklaring.
+- Titelskærmen nævner igen M-tasten.
+
 ## 1.1.0 – 2026-12-03
 
 ### Tilføjet

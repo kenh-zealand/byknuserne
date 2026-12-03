@@ -868,7 +868,7 @@ function drawTitle() {
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   ctx.fillRect(0, 197, W, 19);
   text('P1: WASD F G    P2: IJKL O P    P3: PILE 1 2', W / 2, 199, { color: '#ffe', align: 'center' });
-  text('F/O/1: SLÅ   G/P/2: HÅN   OP OP: HOP   ESC: PAUSE', W / 2, 208, { color: '#99a', align: 'center' });
+  text('SLÅ F/O/1  HÅN G/P/2  HOP OP+OP  ESC PAUSE  M LYD', W / 2, 208, { color: '#99a', align: 'center' });
 }
 
 function drawSelect() {
@@ -1210,6 +1210,7 @@ function renderAndSend(now) {
   if (!want) {
     if (net.mode === 'host' && net.guests.size === 0) net.pendingSfx.length = 0;
     render();
+    drawMuteBadge();
     return;
   }
   net.lastSend = now;
@@ -1223,6 +1224,17 @@ function renderAndSend(now) {
     ctx = realCtx;
   }
   sendFrame(rec.end());
+  drawMuteBadge();
+}
+
+/** Viser tydeligt, at lyden er slået fra (valget huskes i browseren). Tegnes kun lokalt – ikke til online-gæster. */
+function drawMuteBadge() {
+  if (!muted || g.state === 'pause') return;
+  const label = 'LYD FRA - TRYK M';
+  const w = textWidth(label) + 8;
+  ctx.fillStyle = 'rgba(120,20,20,0.85)';
+  ctx.fillRect(2, H - 12, w, 11);
+  text(label, 6, H - 10, { color: '#fff' });
 }
 
 function netStats(now) {
