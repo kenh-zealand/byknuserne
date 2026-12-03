@@ -392,6 +392,210 @@
       "source_name": "OpenGameArt",
       "source_url": "https://opengameart.org/content/squish-sounds-effects",
       "title": "Squish Sounds Effects – squish 04 (klippet, normaliseret, mono OGG)"
+    },
+    {
+      "added_at": "2026-12-03T20:06:36.529559+00:00",
+      "checksum_sha256": "0b0d427ce3563bfe8407d91c8835466db8fcf77e6e0cd6e9c15049cd3211bcf0",
+      "files": [
+        "assets/sfx/scream.ogg"
+      ],
+      "id": "OpenGameArt:scream (The Essential Retro Video Game Sound Effects Collection):https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "title": "scream (The Essential Retro Video Game Sound Effects Collection)",
+      "author": "Juhani Junkala (SubspaceAudio)",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "attribution_required": false,
+      "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:06:36.529559+00:00",
+      "checksum_sha256": "d80eb9df1923ba10b8193fcab82b3aa46d4a86820666825f95d5bf28b42f71fc",
+      "files": [
+        "assets/sfx/scream2.ogg"
+      ],
+      "id": "OpenGameArt:scream2 (The Essential Retro Video Game Sound Effects Collection):https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "title": "scream2 (The Essential Retro Video Game Sound Effects Collection)",
+      "author": "Juhani Junkala (SubspaceAudio)",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "attribution_required": false,
+      "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:06:36.529559+00:00",
+      "checksum_sha256": "6f6ed41881db9ccab60e2ec6209384d8a8b4844f04ef221ad0ac08eb85d73bd0",
+      "files": [
+        "assets/sfx/scream3.ogg"
+      ],
+      "id": "OpenGameArt:scream3 (The Essential Retro Video Game Sound Effects Collection):https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "title": "scream3 (The Essential Retro Video Game Sound Effects Collection)",
+      "author": "Juhani Junkala (SubspaceAudio)",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "attribution_required": false,
+      "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:06:36.529559+00:00",
+      "checksum_sha256": "788bc976720c3f7c27d3103a77e4b2856caf2580e23e4ab8db5942f6fc945a76",
+      "files": [
+        "assets/sfx/scream4.ogg"
+      ],
+      "id": "OpenGameArt:scream4 (The Essential Retro Video Game Sound Effects Collection):https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "title": "scream4 (The Essential Retro Video Game Sound Effects Collection)",
+      "author": "Juhani Junkala (SubspaceAudio)",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "attribution_required": false,
+      "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:06:36.529559+00:00",
+      "checksum_sha256": "262ffc8d9ba44ea9eeeef6515bff7252e648e19e067eae2bee1ced5e006c9b62",
+      "files": [
+        "assets/sfx/siren.ogg"
+      ],
+      "id": "OpenGameArt:siren (The Essential Retro Video Game Sound Effects Collection):https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "title": "siren (The Essential Retro Video Game Sound Effects Collection)",
+      "author": "Juhani Junkala (SubspaceAudio)",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "attribution_required": false,
+      "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:06:36.529559+00:00",
+      "checksum_sha256": "7568eaec3182f2ffa240bf252f7cbd20c36a4c2adc5d8b1926bdaaea5fa59ef0",
+      "files": [
+        "assets/sfx/whistle.ogg"
+      ],
+      "id": "OpenGameArt:whistle (The Essential Retro Video Game Sound Effects Collection):https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "title": "whistle (The Essential Retro Video Game Sound Effects Collection)",
+      "author": "Juhani Junkala (SubspaceAudio)",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "attribution_required": false,
+      "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:06:36.529559+00:00",
+      "checksum_sha256": "addeb98da46e31c11a5e148756e6c847a86a20301de9127dbaf287b7f313bda5",
+      "files": [
+        "assets/sfx/cannon.ogg"
+      ],
+      "id": "OpenGameArt:cannon (The Essential Retro Video Game Sound Effects Collection):https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "title": "cannon (The Essential Retro Video Game Sound Effects Collection)",
+      "author": "Juhani Junkala (SubspaceAudio)",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "attribution_required": false,
+      "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:06:36.529559+00:00",
+      "checksum_sha256": "518bc3c37ee20b461d475f793d88c7a8ce2d0401e278e67cfc8c83c733c5f7c2",
+      "files": [
+        "assets/sfx/pistol.ogg"
+      ],
+      "id": "OpenGameArt:pistol (The Essential Retro Video Game Sound Effects Collection):https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "title": "pistol (The Essential Retro Video Game Sound Effects Collection)",
+      "author": "Juhani Junkala (SubspaceAudio)",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "attribution_required": false,
+      "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:06:36.529559+00:00",
+      "checksum_sha256": "229c84ebde1e4141b83b69b0a4bd78e5af0bb854e7e78837ba9a3209ade08bba",
+      "files": [
+        "assets/sfx/explode2.ogg"
+      ],
+      "id": "OpenGameArt:explode2 (The Essential Retro Video Game Sound Effects Collection):https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "title": "explode2 (The Essential Retro Video Game Sound Effects Collection)",
+      "author": "Juhani Junkala (SubspaceAudio)",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "attribution_required": false,
+      "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:06:36.529559+00:00",
+      "checksum_sha256": "3262009927a6e18d651099773bd011f31b23e47abda2f2f4d15e91da2b3e3d8e",
+      "files": [
+        "assets/sfx/explode3.ogg"
+      ],
+      "id": "OpenGameArt:explode3 (The Essential Retro Video Game Sound Effects Collection):https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "title": "explode3 (The Essential Retro Video Game Sound Effects Collection)",
+      "author": "Juhani Junkala (SubspaceAudio)",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "attribution_required": false,
+      "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:06:36.529559+00:00",
+      "checksum_sha256": "51da62f2048cc528282eccef98d5b60dc964b1386d6869d73af5582ff32c841d",
+      "files": [
+        "assets/sfx/explode4.ogg"
+      ],
+      "id": "OpenGameArt:explode4 (The Essential Retro Video Game Sound Effects Collection):https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "title": "explode4 (The Essential Retro Video Game Sound Effects Collection)",
+      "author": "Juhani Junkala (SubspaceAudio)",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "attribution_required": false,
+      "attribution_text": null
+    },
+    {
+      "added_at": "2026-12-03T20:06:36.529559+00:00",
+      "checksum_sha256": "dc5733cd81063bebb368856ea7180a1fb0b0c9adea87e03fe446403ee1ae3053",
+      "files": [
+        "assets/img/boom.png"
+      ],
+      "id": "OpenGameArt:Explosion (16 billeder, halv størrelse):https://opengameart.org/content/explosion-7",
+      "title": "Explosion",
+      "author": "Snabisch",
+      "license": "CC0",
+      "license_status": "allowed_public_domain",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_name": "OpenGameArt",
+      "source_url": "https://opengameart.org/content/explosion-7",
+      "attribution_required": false,
+      "attribution_text": null
     }
   ],
   "version": 1

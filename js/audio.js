@@ -246,11 +246,12 @@ export function createAudio() {
   // afkodes), bruges den syntetiske lyd ovenfor som reserve.
   const SAMPLE_FILES = {
     punch: ['punch', 'punch2'], smash: ['smash'], crumble: ['crumble'], collapse: ['collapse'],
-    eat: ['eat'], yuck: ['yuck'], hurt: ['hurt'], shoot: ['shoot'], explode: ['explode'],
+    eat: ['eat'], yuck: ['yuck'], hurt: ['hurt'], shoot: ['shoot'], explode: ['explode', 'explode2', 'explode3', 'explode4'],
+    siren: ['siren'], scream: ['scream', 'scream2', 'scream3', 'scream4'], whistle: ['whistle'], cannon: ['cannon'], pistol: ['pistol'],
     jump: ['jump'], land: ['land'], join: ['join'], shrink: ['shrink'], levelup: ['levelup'],
     gameover: ['gameover'], select: ['select'], star: ['star'], splat: ['splat', 'splat2', 'splat3'],
   };
-  const SAMPLE_VOL = { shoot: 0.45, land: 0.6, crumble: 0.7, punch: 0.8 };
+  const SAMPLE_VOL = { shoot: 0.45, land: 0.6, crumble: 0.7, punch: 0.8, siren: 0.3, scream: 0.4, whistle: 0.3, cannon: 0.6, pistol: 0.35 };
   const samples = {}; // navn -> AudioBuffer[]
   let useSamples = true;
   try { useSamples = new URLSearchParams(location.search).get('synth') !== '1'; } catch (_) {}

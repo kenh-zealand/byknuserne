@@ -64,6 +64,13 @@ function drawClouds(ctx, level) {
   }
 }
 
+// ---------------- eksplosion (CC0 "Explosion" af Snabisch, se CREDITS.md) ----------------
+// 16 billeder á 50x50 i én stribe; mangler billedet, bruges den kodetegnede fx_explosion.
+const BOOM_IMG = typeof Image !== 'undefined' ? new Image() : null;
+if (BOOM_IMG) BOOM_IMG.src = new URL('../assets/img/boom.png', import.meta.url).href;
+const BOOM_FRAMES = 16, BOOM_SIZE = 50;
+const boomReady = () => BOOM_IMG && BOOM_IMG.complete && BOOM_IMG.naturalWidth > 0;
+
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const overlap = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
 const inRect = (x, y, r) => x >= r.l && x <= r.r && y >= r.t && y <= r.b;
@@ -231,7 +238,8 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
 
   const soldiers = [], tanks = [], helis = [], civs = [], shots = [], parts = [], texts = [];
   const flyers = [];
-  const flats = [];   // masede folk på fortovet (forsvinder efter lidt tid)
+  const flats = [];
+  const booms = [];   // store eksplosioner (billedstribe)   // masede folk på fortovet (forsvinder efter lidt tid)
   const cars = [];     // politibiler   // byfolk, der er slået op i luften (lander og løber væk)
   const timers = {
     soldier: 240, tank: 600, heli: 900, winSpawn: 200, civ: 360, police: 420,
@@ -448,7 +456,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
           const sx = b.x + c * T + 8, sy = b.top + r * T + 10;
           if (b.layer && covered(sx, sy)) continue;          // skjult bag et forreste hus
           const tg = nearestMonster(sx, sy, 170);
-          if (tg) fireAt('bullet', sx, sy, tg.x, tg.y - 14, diff.bulletSpeed, diff.bulletDmg);
+          if (tg) fireAt('bullet', sx, sy, tg.x, tg.y - 14, diff.bulletSpeed, diff.bulletDmg * (t.content === 'cop' ? 0.8 : 1), t.content === 'cop' ? 'pistol' : 'shoot');
         }
       }
     }
@@ -729,7 +737,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       if (overlap(rect, { l: h.x - 15, r: h.x + 15, t: h.y - 16, b: h.y })) {
         hitSomething = true; h.hp--; h.flash = 6;
         spawnPart('fx_hit', h.x, h.y - 8, 2, 0.25);
-        if (h.hp <= 0) { h.dead = true; h.vy = 0; addScore(m, 100, h.x, h.y - 20); ev('explode'); spawnPart('fx_explosion', h.x, h.y + 4, 5, 0.25); }
+        if (h.hp <= 0) { h.dead = true; h.vy = 0; addScore(m, 100, h.x, h.y - 20); explode(h.x, h.y - 8, false); }
       }
     }
     // byfolk på gaden: spis
@@ -807,6 +815,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   /** Monsteret har fat i en person: æd, tramp eller slå – tilfældigt.
    *  Æde giver mest energi, tramp og slag giver flere point. Tramp kræver fast grund under fødderne. */
   function grabPerson(m, x, y, bonus = 0, street = false) {
+    ev('scream');
     // på gaden står teksterne over monsterets hoved, så man kan se, hvad der sker med personen
     const ty = street ? Math.min(y, m.y - 30) : y;
     if (bonus) addScore(m, bonus, x, ty - 16);
@@ -956,13 +965,13 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     civs.push({ x, y: GROUND, vx: (rng() < 0.5 ? -1 : 1) * (0.5 + rng() * 0.3), animT: 0 });
   }
 
-  function fireAt(kind, sx, sy, tx, ty, speed, dmg) {
+  function fireAt(kind, sx, sy, tx, ty, speed, dmg, sound = 'shoot') {
     let dx = tx - sx, dy = ty - sy;
     const d = Math.hypot(dx, dy) || 1;
     let ang = Math.atan2(dy, dx) + (rng() - 0.5) * 2 * diff.aimJitter;
     shots.push({ kind, x: sx, y: sy, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, g: 0, dmg, life: 400 });
     void d;
-    ev('shoot');
+    ev(sound);
   }
 
   function fireShell(sx, sy, tx, ty) {
@@ -971,7 +980,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     const t = clamp(Math.abs(dx) / 1.6, 25, 110);
     const vx = dx / t, vy = (dy - 0.5 * g * t * t) / t;
     shots.push({ kind: 'shell', x: sx, y: sy, vx, vy: Math.max(vy, -5), g, dmg: 6, life: 400 });
-    ev('shoot');
+    ev('cannon');
   }
 
   /** Dynamit: kastes i en høj bue, ryger med lunte og springer ved jorden eller ved et monster. */
@@ -981,12 +990,14 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     const t = clamp(Math.abs(dx) / 1.5, 30, 70);
     const vx = dx / t, vy = (ty - sy - 0.5 * g * t * t) / t;
     shots.push({ kind: 'dynamite', x: sx, y: sy, vx, vy: Math.max(vy, -5.5), g, dmg: DYN_DMG, life: 400 });
+    ev('whistle');
   }
 
   function explode(x, y, hurts = true, dmg = 6, radius = 16) {
     ev('explode');
     world.shake = Math.max(world.shake, 2);
-    spawnPart('fx_explosion', x, y + 12, 5, 0.25);
+    if (boomReady()) booms.push({ x, y: Math.min(y + 14, GROUND + 4), f: 0 });
+    else spawnPart('fx_explosion', x, y + 12, 5, 0.25);
     if (!hurts) return;
     for (const m of monsters()) {
       if (Math.abs(m.x - x) < radius + HB_HALF && y > m.y - HB_H - radius && y < m.y + radius) hurtMonster(m, dmg);
@@ -1047,7 +1058,10 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
             s.fireT = Math.floor(diff.soldierFire * (s.cop ? COP_FIRE : s.dyn ? DYN_FIRE : 1) * (0.8 + rng() * 0.4));
             s.shootAnim = s.dyn ? 16 : 10;
             if (s.dyn) throwDynamite(s.x + s.face * 3, s.y - 14, tg.x, tg.y - 6);
-            else fireAt('bullet', s.x + s.face * 4, s.y - 8, tg.x, tg.y - 14, diff.bulletSpeed, diff.bulletDmg * (s.cop ? 0.8 : 1));
+            else {
+              // betjente: lettere pistollyd i stedet for gevær
+              fireAt('bullet', s.x + s.face * 4, s.y - 8, tg.x, tg.y - 14, diff.bulletSpeed, diff.bulletDmg * (s.cop ? 0.8 : 1), s.cop ? 'pistol' : 'shoot');
+            }
           }
         }
       }
@@ -1150,6 +1164,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
   }
   function updateFx() {
     for (let i = flats.length - 1; i >= 0; i--) if (--flats[i].t <= 0) flats.splice(i, 1);
+    for (let i = booms.length - 1; i >= 0; i--) if ((booms[i].f += 0.5) >= BOOM_FRAMES) booms.splice(i, 1);
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i];
       p.x += p.vx; p.y += p.vy; p.f += p.rate;
@@ -1285,6 +1300,10 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       if (p.kind === 'dynamite') { sp.draw(ctx, 'dynamite', frame >> 2, Math.round(p.x), Math.round(p.y + 2), { flip: p.vx < 0 }); continue; }
       const key = p.kind === 'shell' ? 'shell' : p.kind === 'rocket' ? 'rocket' : 'bullet';
       sp.draw(ctx, key, 0, Math.round(p.x), Math.round(p.y + (key === 'bullet' ? 1 : 2)), { flip: p.vx < 0 });
+    }
+    for (const b of booms) {
+      const f = Math.floor(b.f);
+      ctx.drawImage(BOOM_IMG, f * BOOM_SIZE, 0, BOOM_SIZE, BOOM_SIZE, Math.round(b.x - BOOM_SIZE / 2), Math.round(b.y - BOOM_SIZE), BOOM_SIZE, BOOM_SIZE);
     }
     for (const p of parts) sp.draw(ctx, p.key, Math.min(p.frames - 1, Math.floor(p.f)), Math.round(p.x), Math.round(p.y));
     for (const t of texts) drawText(ctx, t.text, Math.round(t.x), Math.round(t.y), { color: t.color, align: 'center' });

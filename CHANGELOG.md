@@ -9,6 +9,18 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.9.0 – 2026-12-03
+
+### Tilføjet
+- **Ny eksplosion** (CC0 pixel-art fra OpenGameArt): et stort brag med ildkugle og røg, der langsomt driver væk – bruges ved dynamit, kampvognsgranater, raketter, helikoptere og politibiler.
+- **Nye lyde** fra retro-lydsamlingen (CC0):
+  - **Skrig**, når folk bliver ædt, trampet, sparket eller slået (4 varianter).
+  - Rigtig **politisirene**, der hyler op og ned.
+  - **Fløjt**, når dynamitten flyver gennem luften.
+  - **Kanonbrag**, når kampvognene skyder.
+  - **Pistolskud** for betjente (lettere end soldaternes gevær).
+  - Fire forskellige **eksplosionslyde**, så det ikke lyder ens hver gang.
+
 ## 1.8.1 – 2026-12-03
 
 ### Ændret
