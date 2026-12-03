@@ -315,7 +315,8 @@ const GRUS_PARTS = prepParts({
 {
   const long = stretchY(stretchX(GRUS_PARTS.armPunch, 8, 7), 4, 1);
   GRUS_PARTS.armSmashDown = flipH(rot90(long));
-  GRUS_PARTS.armSmashUp = rot90(rot90(rot90(long)));
+  // opad: 5 px kortere end nedad, så armen ikke ser for lang ud over hovedet
+  GRUS_PARTS.armSmashUp = rot90(rot90(rot90(stretchY(stretchX(GRUS_PARTS.armPunch, 8, 2), 4, 1))));
 }
 
 function grusLayers(o = {}) {
@@ -325,13 +326,13 @@ function grusLayers(o = {}) {
     head = 'head', hx = 0, hy = 0, tx = 0,
   } = o;
   const L = [];
-  const backPos = { armDown: [20, 13], armUp: [22, 0], armPunch: [14, 12], armSmashDown: [18, 14], armSmashUp: [20, -8] }[back];
+  const backPos = { armDown: [20, 13], armUp: [22, 0], armPunch: [14, 12], armSmashDown: [18, 14], armSmashUp: [20, -3] }[back];
   L.push([back, backPos[0] + bx, backPos[1] + bob + by, { dark: true }]);
   L.push(['leg', 9 + lx, 24 + ly, { dark: true }]);
   L.push(['leg', 15 + rx, 24 + ry]);
   L.push(['torso', 6 + tx, 13 + bob]);
   L.push([head, 15 + tx + hx, 6 + bob + hy]);
-  const frontPos = { armDown: [11, 14], armUp: [18, 1], armPunch: [13, 14], armSmashDown: [15, 16], armSmashUp: [20, -8] }[front];
+  const frontPos = { armDown: [11, 14], armUp: [18, 1], armPunch: [13, 14], armSmashDown: [15, 16], armSmashUp: [20, -3] }[front];
   L.push([front, frontPos[0] + fx, frontPos[1] + bob + fy]);
   return L;
 }
@@ -493,7 +494,7 @@ SLIMO_PARTS.armUp = flipV(SLIMO_PARTS.armDown);
 {
   const long = stretchY(stretchX(SLIMO_PARTS.armPunch, 9, 8), 3, 1);
   SLIMO_PARTS.armSmashDown = flipH(rot90(long));
-  SLIMO_PARTS.armSmashUp = rot90(rot90(rot90(long)));
+  SLIMO_PARTS.armSmashUp = rot90(rot90(rot90(stretchY(stretchX(SLIMO_PARTS.armPunch, 9, 3), 3, 1)))); // 5 px kortere
 }
 
 function slimoLayers(o = {}) {
@@ -503,12 +504,12 @@ function slimoLayers(o = {}) {
     body = 'body', tx = 0, under = false,
   } = o;
   const L = [];
-  const backPos = { armDown: [21, 14], armUp: [20, 1], armPunch: [16, 12], armSmashDown: [18, 15], armSmashUp: [20, -8] }[back];
+  const backPos = { armDown: [21, 14], armUp: [20, 1], armPunch: [16, 12], armSmashDown: [18, 15], armSmashUp: [20, -3] }[back];
   L.push([back, backPos[0] + bx, backPos[1] + bob + by, { dark: true }]);
   // bagerste tentakler (mørke)
   L.push([legs[1], 11 + tx, 22 + ly[1], { dark: true }]);
   L.push([legs[3], 19 + tx, 22 + ly[3], { dark: true }]);
-  const frontPos = { armDown: [6, 15], armUp: [11, 2], armPunch: [14, 14], armSmashDown: [13, 16], armSmashUp: [17, -8] }[front];
+  const frontPos = { armDown: [6, 15], armUp: [11, 2], armPunch: [14, 14], armSmashDown: [13, 16], armSmashUp: [17, -3] }[front];
   const frontL = [front, frontPos[0] + fx, frontPos[1] + bob + fy];
   // under: tentaklen skyder ud under/over kuplen (bag kroppen), så ansigtet ikke dækkes
   if (under) L.push(frontL);
@@ -682,7 +683,7 @@ VOLT_PARTS.clawUp = rot90(rot90(rot90(VOLT_PARTS.claw)));
 {
   const long = stretchX(VOLT_PARTS.clawPunch, 4, 6);
   VOLT_PARTS.clawSmashDown = flipH(rot90(long));
-  VOLT_PARTS.clawSmashUp = rot90(rot90(rot90(long)));
+  VOLT_PARTS.clawSmashUp = rot90(rot90(rot90(stretchX(VOLT_PARTS.clawPunch, 4, 2)))); // 4 px kortere
 }
 
 function voltLayers(o = {}) {
@@ -692,7 +693,7 @@ function voltLayers(o = {}) {
     eye = 'eye', tx = 0, ant = 0,
   } = o;
   const L = [];
-  const clawPos = { claw: [19, 9], clawOpen: [19, 9], clawUp: [19, 0], clawPunch: [14, 11], clawSmashDown: [16, 14], clawSmashUp: [19, -8] };
+  const clawPos = { claw: [19, 9], clawOpen: [19, 9], clawUp: [19, 0], clawPunch: [14, 11], clawSmashDown: [16, 14], clawSmashUp: [19, -4] };
   const hasArm = (k) => k !== 'clawPunch' && k !== 'clawSmashDown' && k !== 'clawSmashUp';
   // bageste klo + arm (mørk)
   const bp = clawPos[back];

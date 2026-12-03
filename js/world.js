@@ -260,6 +260,31 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     return true;
   }
 
+  /** Lander monsteret oven på folk på gaden (ikke dem inde i bygningerne), bliver de mast: SPLAT! */
+  function landOnPeople(m) {
+    const under = (x) => Math.abs(x - m.x) < 11;
+    let squashed = 0;
+    for (let i = civs.length - 1; i >= 0; i--) {
+      const c = civs[i];
+      if (!under(c.x)) continue;
+      civs.splice(i, 1);
+      if (c.cat) { flingCat(m, c.x, c.y - 8); continue; }   // katten springer væk i sidste øjeblik
+      heal(m, 6); addScore(m, 250, c.x, c.y - 14); squashed++;
+    }
+    for (let i = soldiers.length - 1; i >= 0; i--) {
+      const s = soldiers[i];
+      if (!under(s.x)) continue;
+      soldiers.splice(i, 1);
+      heal(m, 3); addScore(m, 100, s.x, s.y - 14); squashed++;
+    }
+    if (!squashed) return;
+    world.shake = Math.max(world.shake, 2.5);
+    spawnPart('fx_dust', m.x - 6, m.y, 4, 0.3, -0.4, -0.2);
+    spawnPart('fx_dust', m.x + 6, m.y, 4, 0.3, 0.4, -0.2);
+    ev('splat');
+    floatText('SPLAT!', m.x, m.y - 40, '#ffb347');
+  }
+
   /** Skade efter et fald på `dist` pixels. Ingen skade lige efter genopstart. */
   function fallDamage(m, dist) {
     if (dist <= SAFE_FALL || m.spawnInvuln > 0 || m.st.fall <= 0) return;
@@ -536,7 +561,9 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       if (!landed && m.y >= GROUND) { m.y = GROUND; m.onRoof = null; landed = true; }
       if (landed) {
         if (m.vy > 3) { ev('land'); world.shake = Math.max(world.shake, 1); }
+        const impact = m.vy;
         m.state = 'ground'; m.vy = 0; m.knockT = 0;
+        if (impact > 1.5 && !m.onRoof) landOnPeople(m);
         fallDamage(m, m.y - (m.fallTop ?? m.y));
         m.fallTop = null;
         if (!m.alive) return;

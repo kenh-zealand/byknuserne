@@ -9,6 +9,14 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.6.0 – 2026-12-03
+
+### Tilføjet
+- **SPLAT!** når man hopper eller falder ned oven på folk, soldater eller betjente på gaden (med splat-lyd). Folk inde i bygningerne rammes ikke, og katte springer væk i sidste øjeblik.
+
+### Ændret
+- Armen i **slaget opad** er gjort 4-5 px kortere, så den ikke ser for lang ud over hovedet (rækkevidden er den samme).
+
 ## 1.5.0 – 2026-12-03
 
 ### Tilføjet
