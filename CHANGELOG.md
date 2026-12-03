@@ -9,6 +9,11 @@ Versionsnumre følger [semantisk versionering](https://semver.org/lang/da/), `MA
 
 Hver version har et git-tag (`v1.0.0` osv.). Sådan laver du en ny version: se *Ny version* nederst i README.md.
 
+## 1.3.1 – 2026-12-03
+
+### Ændret
+- Når et monster tramper på en person, står der nu **SPLAT!** (før: TRAMP!).
+
 ## 1.3.0 – 2026-12-03
 
 ### Tilføjet

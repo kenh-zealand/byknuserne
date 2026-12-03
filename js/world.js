@@ -470,7 +470,7 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
       world.shake = Math.max(world.shake, 2.5);
       spawnPart('fx_dust', m.x + m.facing * 8, m.y, 4, 0.3);
       ev('land');
-      floatText('TRAMP!', m.x + m.facing * 8, m.y - 36, '#ffb347');
+      floatText('SPLAT!', m.x + m.facing * 8, m.y - 36, '#ffb347');
     }
     const punchReady = m.punchTimer <= m.st.punchReady;  // VOLT kan slå igen lidt før slaget er færdigt
     if (m.punchTimer > 0) {
