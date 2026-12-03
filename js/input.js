@@ -4,11 +4,11 @@
 // (tryk der både trykkes og slippes mellem to polls går ikke tabt).
 
 const KEYMAP = [
-  { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], punch: ['KeyF'], jump: [] },
-  { left: ['KeyJ'], right: ['KeyL'], up: ['KeyI'], down: ['KeyK'], punch: ['KeyO'], jump: [] },
+  { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], punch: ['KeyF'], jump: [], taunt: ['KeyG'] },
+  { left: ['KeyJ'], right: ['KeyL'], up: ['KeyI'], down: ['KeyK'], punch: ['KeyO'], jump: [], taunt: ['KeyP'] },
   {
     left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'],
-    punch: ['Numpad1', 'Period'], jump: [], // hop = op (dobbelttryk op / op + til siden)
+    punch: ['Numpad1', 'Period'], jump: [], taunt: ['Numpad2', 'Slash'], // hop = op (dobbelttryk op / op + til siden)
   },
 ];
 const START_KEYS = ['Enter', 'NumpadEnter'];
@@ -17,7 +17,7 @@ const MUTE_KEYS = ['KeyM'];
 const MUSIC_KEYS = ['KeyN'];
 
 const DIRS = ['left', 'right', 'up', 'down'];
-const ACTIONS = ['left', 'right', 'up', 'down', 'punch', 'jump'];
+const ACTIONS = ['left', 'right', 'up', 'down', 'punch', 'jump', 'taunt'];
 
 // Alle taster vi bruger – får preventDefault (så piletaster/punktum/skråstreg ikke scroller/søger).
 const GAME_KEYS = new Set([
@@ -55,7 +55,7 @@ export function createInput() {
   const anyPressed = (codes) => codes.some((c) => pressedSince.has(c));
 
   function readPad(gp) {
-    const s = { left: false, right: false, up: false, down: false, punch: false, jump: false, start: false, back: false };
+    const s = { left: false, right: false, up: false, down: false, punch: false, jump: false, taunt: false, start: false, back: false };
     if (!gp || !gp.connected) return s;
     const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
     const ax = gp.axes[0] || 0;
@@ -65,6 +65,7 @@ export function createInput() {
     s.up = b(PAD.UP) || ay < -DEADZONE;
     s.down = b(PAD.DOWN) || ay > DEADZONE;
     s.jump = b(PAD.A);
+    s.taunt = b(PAD.Y);
     s.punch = b(PAD.X) || b(PAD.B);
     s.start = b(PAD.START);
     s.back = b(PAD.BACK);
@@ -91,6 +92,7 @@ export function createInput() {
       for (const a of ACTIONS) st[a] = anyHeld(map[a]) || pad[a];
       st.punchPressed = anyPressed(map.punch) || padEdge(i, 'punch');
       st.jumpPressed = anyPressed(map.jump) || padEdge(i, 'jump');
+      st.tauntPressed = anyPressed(map.taunt) || padEdge(i, 'taunt'); // hån i taleboble
       // Ekstra (ud over kontrakten): edge for retninger – praktisk til menuer.
       for (const d of DIRS) st[d + 'Pressed'] = anyPressed(map[d]) || padEdge(i, d);
       st.startPressed = startPressed;

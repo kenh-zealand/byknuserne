@@ -17,24 +17,27 @@ Vil du også kunne spille over nettet, så start i stedet med `node server.js` (
 
 ## Styring
 
-| Spiller | Bevægelse   | Slå              | Hop              |
+| Spiller | Bevægelse   | Slå              | Hån              |
 |---------|-------------|------------------|------------------|
 | 1       | W A S D     | F                | G                |
 | 2       | I J K L     | O                | P                |
 | 3       | Piletaster  | Numpad 1 eller . | Numpad 2 eller / |
 
+- **Hop**: tryk op to gange hurtigt, eller op + til siden for et skråt hop. Op alene ved en bygning klatrer.
+- **Slå op/ned**: hold op eller ned, mens du slår.
+- **Hån**: monsteret råber en tilfældig hån (50 forskellige) i rammen øverst på skærmen.
 - **Enter**: start / bekræft
-- **Escape**: pause (Enter eller Escape fortsætter)
+- **Escape**: pause. I pausen kan man vælge **Fortsæt** eller **Afslut til menuen**.
 - **M**: slå al lyd til og fra
 - **N**: slå musikken til og fra
-- **Gamepads**: gamepad 1–3 styrer spiller 1–3. Brug d-pad eller venstre stik til bevægelse, A til hop, X eller B til slå, Start til start og Back/Select til pause.
+- **Gamepads**: gamepad 1–3 styrer spiller 1–3. Brug d-pad eller venstre stik til bevægelse, A til hop, Y til hån, X eller B til slå, Start til start og Back/Select til pause.
 
 Klatring: Gå hen til en bygning, og hold op eller ned.
 
 ## Sådan spiller du
 
 1. På titelskærmen vælger du **SPIL PÅ SAMME PC** med op/ned og trykker **Slå** eller **Enter**.
-2. På monstervalget tilslutter hver spiller sig med **Slå**, vælger monster med **venstre/højre** og trykker **Slå** igen for at melde sig KLAR. **Hop** fortryder. To spillere må gerne vælge samme monster.
+2. På monstervalget tilslutter hver spiller sig med **Slå**, vælger monster med **venstre/højre** og trykker **Slå** igen for at melde sig KLAR. **Ned** fortryder. To spillere må gerne vælge samme monster.
 3. Væl alle bygninger i byen for at komme videre til næste dag og næste by. Point og liv føres med videre.
 4. Nye spillere kan hoppe ind midt i spillet ved at trykke **Slå**.
 
@@ -52,7 +55,7 @@ Serveren skriver sine adresser ud, f.eks. `http://192.168.1.20:8000`.
 
 1. **Værten** åbner spillet og vælger **OPRET ONLINE SPIL**. Skærmen viser en rumkode på 4 bogstaver.
 2. **Gæsterne** åbner samme adresse i deres egen browser, vælger **DELTAG I ONLINE SPIL** og skriver koden.
-   Gæster styrer med **WASD** eller **piletasterne**, **F** slår og **G** hopper. En gamepad virker også.
+   Gæster styrer med **WASD** eller **piletasterne**, **F** slår, **G** håner, og to hurtige tryk op hopper. En gamepad virker også.
 3. Værten trykker **Enter**. Nu vælger alle deres monster, og spillet går i gang.
 
 Der kan være op til 2 online-gæster. Værten kan selv have flere lokale spillere på de pladser, der er ledige.

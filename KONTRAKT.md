@@ -23,12 +23,14 @@ Når et monsters energi rammer 0, **skrumper det** til en lille, sur "mini"-udga
 Derefter genopstår det efter 3 sekunder, hvis spilleren har liv tilbage (3 liv pr. spiller).
 
 ## Styring (event.code)
-| Spiller | Bevægelse        | Slå      | Hop       |
+| Spiller | Bevægelse        | Slå      | Hån (taunt) |
 |---------|------------------|----------|-----------|
 | 1       | KeyW/A/S/D       | KeyF     | KeyG      |
 | 2       | KeyI/J/K/L       | KeyO     | KeyP      |
 | 3       | Piletaster       | Numpad1 eller Period | Numpad2 eller Slash |
-Gamepads: gamepad 0/1/2 → spiller 1/2/3 (d-pad/venstre stick, A = hop, X/B = slå).
+Hop: dobbelttryk op (inden for 20 frames) eller op + væk fra bygningen; tastaturet har ingen hop-tast.
+Hån: `tauntPressed` → world sætter `player.taunt = { lines, t }` (tekst fra js/taunts.js); main.js viser den i en ramme under HUD'en.
+Gamepads: gamepad 0/1/2 → spiller 1/2/3 (d-pad/venstre stick, A = hop, Y = hån, X/B = slå).
 Spiller tilslutter sig (også midt i spillet) ved at trykke **Slå**. Enter = start, Escape = pause.
 
 ---

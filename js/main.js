@@ -801,6 +801,34 @@ function drawHUD() {
   }
 }
 
+/** Hån-rammen: under pointtavlen, delt i tre felter (ét pr. spiller) med afsenderens portræt. */
+function drawTaunts() {
+  const ps = (g.world && g.world.players) || [];
+  for (let s = 0; s < 3; s++) {
+    const p = ps[s];
+    if (!p || !p.taunt) continue;
+    const lines = p.taunt.lines.slice(0, 3);
+    const x0 = s * 128, y0 = 27, h = 31;
+    const col = SLOT_COLORS[s];
+    ctx.save();
+    ctx.globalAlpha = p.taunt.t < 30 ? p.taunt.t / 30 : 1; // tones ud til sidst
+    ctx.fillStyle = '#1a1424';
+    ctx.fillRect(x0 + 1, y0, 126, h);
+    ctx.fillStyle = '#fffbe8';
+    ctx.fillRect(x0 + 2, y0 + 1, 124, h - 2);
+    ctx.fillStyle = col;
+    ctx.fillRect(x0 + 2, y0 + 1, 124, 1);
+    // portræt af afsenderen
+    ctx.fillStyle = col;
+    ctx.fillRect(x0 + 3, y0 + 3, 26, 26);
+    sprites.draw(ctx, 'portrait_' + p.monster, 0, x0 + 16, y0 + 28);
+    // teksten, lodret centreret
+    const ty = y0 + Math.round((h - lines.length * 9) / 2) + 1;
+    lines.forEach((l, i) => text(l, x0 + 33, ty + i * 9, { color: '#1a1424', shadow: false }));
+    ctx.restore();
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Tegning pr. tilstand
 
@@ -855,8 +883,8 @@ function drawTitle() {
   }
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   ctx.fillRect(0, 197, W, 19);
-  text('P1: WASD+F    P2: IJKL+O    P3: PILE+NUM1    HOP: OP OP', W / 2, 199, { color: '#ffe', align: 'center' });
-  text('ESC PAUSE   M LYD   N MUSIK', W / 2, 208, { color: '#99a', align: 'center' });
+  text('P1: WASD F G    P2: IJKL O P    P3: PILE 1 2', W / 2, 199, { color: '#ffe', align: 'center' });
+  text('F/O/1: SLÅ   G/P/2: HÅN   OP OP: HOP   ESC: PAUSE', W / 2, 208, { color: '#99a', align: 'center' });
 }
 
 function drawSelect() {
@@ -946,6 +974,7 @@ function drawCity() {
 function drawGame() {
   drawWorld();
   drawHUD();
+  drawTaunts();
   if (g.overT > 0) {
     dim(Math.min(0.5, g.overT / 120));
     if (blink(20)) text('TRYK SLÅ FOR AT FORTSÆTTE', W / 2, 100, { color: '#fff', align: 'center' });
@@ -1064,7 +1093,7 @@ function drawJoin() {
     text(net.joinErr, W / 2, 114, { color: '#ff6060', scale: 1, align: 'center' });
   }
   text('ENTER: FORBIND    ESC: TILBAGE', W / 2, 136, { color: '#ffe', align: 'center' });
-  text('DU STYRER MED WASD/PILE + F (SLÅ). HOP: OP TO GANGE', W / 2, 150, { color: '#99a', align: 'center' });
+  text('WASD/PILE + F: SLÅ, G: HÅN. HOP: OP TO GANGE', W / 2, 150, { color: '#99a', align: 'center' });
   text('ELLER EN GAMEPAD', W / 2, 160, { color: '#99a', align: 'center' });
 }
 

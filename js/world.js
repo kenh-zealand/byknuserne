@@ -1,6 +1,7 @@
 // world.js – BYKNUSERNE gameplay (GAMEPLAY-agenten)
 // Se KONTRAKT.md. Logisk opløsning 384x216, gaden ved y=196, fast tidsskridt 1/60 s.
 import { drawText } from './sprites.js';
+import { TAUNTS, wrapTaunt } from './taunts.js';
 
 // ---------------------------------------------------------------------------
 // Konstanter
@@ -393,12 +394,38 @@ export function createWorld({ level = 1, sprites, players = [] } = {}) {
     m.vx = mx * WALK; if (mx) m.facing = mx; ev('jump');
   }
 
+  // ---------------- hån (vises i en ramme øverst på skærmen, se main.js drawTaunts) ----------------
+  const TAUNT_FRAMES = 150;   // 2,5 s
+  const TAUNT_COOLDOWN = 45;  // mindst 0,75 s mellem to hån
+
+  function updateTaunt(m, inp) {
+    if (m.tauntCd > 0) m.tauntCd--;
+    if (m.taunt && --m.taunt.t <= 0) m.taunt = null;
+    if (m.state === 'mini' || m.state === 'gone') { m.taunt = null; return; }
+    if (!inp.tauntPressed || m.tauntCd > 0) return;
+    // nærmeste andet monster (til {X})
+    let target = null, bd = Infinity;
+    for (const o of world.players) {
+      if (!o || o === m || !o.alive) continue;
+      const d = Math.abs(o.x - m.x) + Math.abs(o.y - m.y);
+      if (d < bd) { bd = d; target = o; }
+    }
+    const pool = TAUNTS.filter((t) => (target || !t.includes('{X}')) && t !== m.lastTaunt);
+    const pick = pool[Math.floor(Math.random() * pool.length)];  // kosmetisk: påvirker ikke spillets tilfældighed
+    m.lastTaunt = pick;
+    const text = pick.replace(/\{X\}/g, target ? target.name : '');
+    m.taunt = { lines: wrapTaunt(text, 15), t: TAUNT_FRAMES }; // vises i HUD-rammen øverst (main.js)
+    m.tauntCd = TAUNT_COOLDOWN;
+    ev('select');
+  }
+
   function updateMonster(m, inp) {
     m.animT++;
     if (m.upTapT > 0) m.upTapT--;
     // Dobbelttryk på op: registreres her, så det også virker lige efter, at første tryk startede en klatring
     let dblUp = false;
     if (inp.upPressed) { dblUp = m.upTapT > 0; m.upTapT = dblUp ? 0 : DOUBLE_TAP; }
+    updateTaunt(m, inp);
     if (m.state === 'gone') return;
     if (m.state === 'mini') {
       m.vy = Math.min(m.vy + GRAV, MAX_FALL);

@@ -121,7 +121,7 @@ export function openConnection(first, handlers) {
 
 const HELD = ['left', 'right', 'up', 'down', 'punch', 'jump'];
 const PRESSED = ['punchPressed', 'jumpPressed', 'leftPressed', 'rightPressed', 'upPressed', 'downPressed',
-  'startPressed', 'pausePressed'];
+  'startPressed', 'pausePressed', 'tauntPressed'];
 export const HELD_MASK = (1 << HELD.length) - 1;
 
 export function encodeInput(st) {
